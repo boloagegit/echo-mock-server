@@ -341,6 +341,35 @@ class RuleTransferIntegrationTest extends BaseIntegrationTest {
     }
 
     @Test
+    void importCanKeepTheRuleHostOrChooseASavedConnection() {
+        var connection = connection("local-profile");
+        var keep = incoming("/keep-original-override", null);
+        keep.setAction("FORWARD");
+        keep.setForwardTargetMode("ORIGINAL_HOST");
+        keep.setForwardOriginalHost("one.example:8443");
+        var remap = incoming("/replace-original-override", null);
+        remap.setAction("FORWARD");
+        remap.setForwardTargetMode("ORIGINAL_HOST");
+        remap.setForwardOriginalHost("two.example");
+        var rules = List.of(keep, remap);
+        var preview = preview(rules);
+        assertThat(preview.path("requirements")).hasSize(2);
+        String savedSelection = choice(preview, "CONNECTION", connection.path("id").asText());
+
+        var result = post("/api/admin/rules/import/confirm", Map.of(
+                "rules", rules, "connectionMappings", Map.of(
+                        "HTTP:ORIGINAL_HOST:one.example:8443", "HTTP:ORIGINAL_HOST",
+                        "HTTP:ORIGINAL_HOST:two.example", savedSelection)));
+
+        assertThat(result.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(httpRules.findById(importedId(result.getBody(), 0)).orElseThrow()
+                .getForwardOriginalHost()).isEqualTo("one.example:8443");
+        var remapped = httpRules.findById(importedId(result.getBody(), 1)).orElseThrow();
+        assertThat(remapped.getForwardOriginalHost()).isNull();
+        assertThat(remapped.getHttpTargetConnectionId()).isEqualTo(connection.path("id").asLong());
+    }
+
+    @Test
     void staleConnectionSelectionsAreRejectedWithoutImportingAnything() {
         var selected = connection("before-edit");
         var rule = incoming("/stale-connection", null);

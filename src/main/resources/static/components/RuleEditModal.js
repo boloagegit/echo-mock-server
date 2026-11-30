@@ -458,7 +458,9 @@ const RuleEditModal = {
         const forwardTargetLabel = Vue.computed(() => {
             const mode = props.form.forwardTargetMode
                 || (props.form.protocol === 'JMS' ? 'DEFAULT_CONNECTION' : 'ORIGINAL_HOST');
-            if (mode === 'ORIGINAL_HOST') return 'X-Original-Host';
+            if (mode === 'ORIGINAL_HOST') {
+                return props.form.forwardOriginalHost || 'X-Original-Host';
+            }
             if (selectedForwardTarget.value) return targetDisplayName(selectedForwardTarget.value);
             return mode === 'DEFAULT_CONNECTION' ? t('modal.forwardDefaultMissing') : '—';
         });
@@ -469,7 +471,8 @@ const RuleEditModal = {
             }
             const path = !props.form.matchKey || props.form.matchKey === '*' ? '/…' : props.form.matchKey;
             if ((props.form.forwardTargetMode || 'ORIGINAL_HOST') === 'ORIGINAL_HOST') {
-                return `X-Original-Host${path}`;
+                const host = props.form.forwardOriginalHost;
+                return (host ? 'https://' + host : 'X-Original-Host') + path;
             }
             const target = selectedForwardTarget.value;
             if (!target) return '—';
@@ -820,6 +823,13 @@ const RuleEditModal = {
                                 <div v-if="formErrors.httpTargetConnectionId" class="invalid-feedback validation-message--visible">{{formErrors.httpTargetConnectionId}}</div>
                                 <div v-if="formErrors.jmsTargetConnectionId" class="invalid-feedback validation-message--visible">{{formErrors.jmsTargetConnectionId}}</div>
                             </div>
+                            <div v-if="form.protocol==='HTTP' && forwardSelection==='ORIGINAL_HOST'" class="form-group">
+                                <label class="form-label" for="ruleForwardOriginalHost">{{t('modal.forwardOriginalHostOverride')}}</label>
+                                <input id="ruleForwardOriginalHost" class="form-control" type="text"
+                                    v-model.trim="form.forwardOriginalHost" maxlength="255" placeholder="api.example.com:443"
+                                    aria-describedby="ruleForwardOriginalHostHint" autocomplete="off" spellcheck="false">
+                                <div id="ruleForwardOriginalHostHint" class="sub-info source-host-hint">{{t('modal.forwardOriginalHostOverrideHint')}}</div>
+                            </div>
                             <dl class="forward-summary" aria-live="polite">
                                 <div class="forward-summary-row">
                                     <dt>{{form.protocol==='JMS' ? t('modal.forwardMatchedMessage') : t('modal.forwardMatchedRequest')}}</dt>
@@ -875,7 +885,7 @@ const RuleEditModal = {
                             </details>
                             <div class="page-context-note forward-behavior-note">
                                 <i class="bi bi-info-circle"></i>
-                                <span>{{form.protocol==='JMS' ? t('modal.forwardJmsNoMockHint') : ((form.forwardTargetMode||'ORIGINAL_HOST')==='ORIGINAL_HOST' ? t('modal.forwardOriginalHostRequired') : t('modal.forwardNoMockHint'))}}</span>
+                                <span>{{form.protocol==='JMS' ? t('modal.forwardJmsNoMockHint') : (forwardSelection==='ORIGINAL_HOST' && !form.forwardOriginalHost ? t('modal.forwardOriginalHostRequired') : t('modal.forwardNoMockHint'))}}</span>
                             </div>
                         </div>
                         <div v-else-if="ruleMode==='FAULT'" key="fault" class="form-block fault-settings">

@@ -91,6 +91,7 @@ public class HttpProtocolHandler extends AbstractProtocolHandler {
                 .forwardTargetMode(r.getForwardTargetMode() == null
                         ? HttpForwardTargetMode.ORIGINAL_HOST.name() : r.getForwardTargetMode().name())
                 .httpTargetConnectionId(r.getHttpTargetConnectionId())
+                .forwardOriginalHost(r.getForwardOriginalHost())
                 .faultType(r.getFaultType() != null ? r.getFaultType().name() : "NONE")
                 .scenarioName(r.getScenarioName())
                 .requiredScenarioState(r.getRequiredScenarioState())
@@ -109,6 +110,7 @@ public class HttpProtocolHandler extends AbstractProtocolHandler {
                 .action(parseAction(dto.getAction()))
                 .forwardTargetMode(parseForwardTargetMode(dto.getForwardTargetMode()))
                 .httpTargetConnectionId(dto.getHttpTargetConnectionId())
+                .forwardOriginalHost(dto.getForwardOriginalHost())
                 .targetHost(dto.getTargetHost())
                 .matchKey(dto.getMatchKey())
                 .method(dto.getMethod())

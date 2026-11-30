@@ -62,6 +62,14 @@ Tags are used to organize rules by version, feature, or environment:
 }
 ```
 
+### Override X-Original-Host on an HTTP rule
+
+In the HTTP rule editor, choose **Forward downstream**, select **X-Original-Host**, and enter a host
+or `host:port` in **Override X-Original-Host**. After the rule matches, Echo uses that host even if the
+request supplies a different header value. With the field blank, the request header supplies the
+destination. The deployment's [X-Original-Host policy](install.md#restricting-x-original-host-targets)
+applies to the resolved host.
+
 ### JMS Rule
 
 ```json
@@ -104,7 +112,7 @@ The single-rule JSON export is also accepted.
 - Every import creates **new rule IDs and new local responses**. Existing rules and responses are never overwritten by source IDs. Rules sharing a response in one file share a newly copied response in the destination. Importing the same file again creates another set of copies.
 - Creation/update times and authors are set locally. Old creation and extension times are discarded; retention starts at import time using the **destination's** rule/response retention settings. The protected flag is preserved, so protected rules remain exempt from automatic rule cleanup.
 - Enabled/disabled flags are preserved. Enabled imports participate in matching after the transaction commits, subject to the destination's scenario/tag settings. Overlapping paths, priorities and the newer creation time can change which rule matches; importing does not guarantee identical routing or matching in a different environment.
-- Forwarding rules need a destination connection for every source connection still used by a checked rule. The dialog preselects a suggestion only when it is unambiguous: `X-Original-Host` for rules that used it, this environment's default for rules that used the source default, or the one local connection with the same name. You still confirm each choice, and the server never resolves a connection from a source ID or name on its own. Existing profiles, defaults and credentials remain unchanged. Configure destination profiles beforehand; choosing its default connection follows future changes to that default. HTTP `X-Original-Host` is an explicit dynamic-target option.
+- Forwarding rules need a destination connection for every source connection still used by a checked rule. The dialog preselects a suggestion only when it is unambiguous: `X-Original-Host` for rules that used it, this environment's default for rules that used the source default, or the one local connection with the same name. You still confirm each choice, and the server never resolves a connection from a source ID or name on its own. Existing profiles, defaults and credentials remain unchanged. Configure destination profiles beforehand; choosing its default connection follows future changes to that default. For HTTP rules with an override, the mapping can keep the host saved in the rule or select a local connection.
 - For JMS defaults, an enabled YAML target takes precedence over a database default, matching runtime forwarding. Select the database profile explicitly to use it instead.
 - Preview performs no writes or connection tests. Confirmation revalidates destination choices; if a selected profile/default has changed, preview again. Invalid/disabled protocols, incomplete response data or a save failure reject/roll back the entire JSON batch.
 - Review environment-dependent fields such as HTTP `targetHost`/paths and JMS `matchKey` (queue name); these are copied literally. Different destination queue names require rule changes.

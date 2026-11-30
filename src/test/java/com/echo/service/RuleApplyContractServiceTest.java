@@ -46,7 +46,7 @@ class RuleApplyContractServiceTest {
                 "spec.status", "spec.responseHeaders", "spec.delayMs", "spec.maxDelayMs",
                 "spec.sseEnabled", "spec.sseLoopEnabled", "spec.responseContentType",
                 "spec.action", "spec.forwardTargetMode", "spec.httpTargetConnectionId",
-                "spec.jmsTargetConnectionId",
+                "spec.forwardOriginalHost", "spec.jmsTargetConnectionId",
                 "spec.faultType", "spec.scenarioName", "spec.requiredScenarioState",
                 "spec.newScenarioState");
 
@@ -104,6 +104,7 @@ class RuleApplyContractServiceTest {
                         .method("POST")
                         .action("FORWARD")
                         .forwardTargetMode("ORIGINAL_HOST")
+                        .forwardOriginalHost("downstream.example:8443")
                         .build())
                 .build();
         RuleApplyDocument jms = base(Protocol.JMS, "ORDER.REQUEST.Q").build();

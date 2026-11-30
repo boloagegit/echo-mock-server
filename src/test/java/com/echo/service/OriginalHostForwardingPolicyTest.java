@@ -1,6 +1,9 @@
 package com.echo.service;
 
+import com.echo.entity.HttpRule;
+import com.echo.entity.HttpRuleAction;
 import com.echo.entity.Protocol;
+import com.echo.pipeline.HttpMockPipeline;
 import com.echo.pipeline.MockRequest;
 import com.echo.pipeline.MockResponse;
 import com.sun.net.httpserver.HttpExchange;
@@ -10,6 +13,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.web.client.RestTemplate;
 
 import javax.net.ssl.KeyManagerFactory;
 import javax.net.ssl.SSLContext;
@@ -127,6 +131,30 @@ class OriginalHostForwardingPolicyTest {
     }
 
     @Test
+    void matchedRuleUsesItsHostEvenWhenTheRequestHasAnOriginalHost() {
+        forwarder.setOriginalHostPolicy(new OriginalHostPolicy(OriginalHostPolicy.Mode.ALLOWLIST,
+                Set.of(authority())));
+
+        MockResponse response = forwardWithRuleHost("incoming.example", authority());
+
+        assertThat(response.getStatus()).isEqualTo(302);
+        assertThat(response.getForwardTarget()).isEqualTo("https://" + authority());
+        assertThat(paths).containsExactly("/start");
+    }
+
+    @Test
+    void matchedRuleCannotUseTheIncomingHostToAuthorizeAnOverride() {
+        forwarder.setOriginalHostPolicy(new OriginalHostPolicy(OriginalHostPolicy.Mode.ALLOWLIST,
+                Set.of(authority())));
+
+        MockResponse response = forwardWithRuleHost(authority(), "blocked.example");
+
+        assertThat(response.getStatus()).isEqualTo(403);
+        assertThat(response.getForwardTarget()).isEqualTo("https://blocked.example");
+        assertThat(paths).isEmpty();
+    }
+
+    @Test
     void savedConnectionsKeepFollowingRedirectsUnderARestrictedPolicy() {
         forwarder.setOriginalHostPolicy(new OriginalHostPolicy(OriginalHostPolicy.Mode.DISABLED, Set.of()));
         when(connectionService.resolveEnabled(1L)).thenReturn(new HttpTargetConnectionService.ResolvedTarget(
@@ -136,6 +164,25 @@ class OriginalHostForwardingPolicyTest {
 
         assertThat(response.getStatus()).isEqualTo(200);
         assertThat(paths).containsExactly("/start", "/landed");
+    }
+
+    private MockResponse forwardWithRuleHost(String incomingHost, String ruleHost) {
+        HttpRuleService rules = mock(HttpRuleService.class);
+        ConditionMatcher matcher = mock(ConditionMatcher.class);
+        HttpRule rule = HttpRule.builder()
+                .id("override").targetHost(incomingHost).matchKey("/start").method("GET").enabled(true)
+                .action(HttpRuleAction.FORWARD).forwardOriginalHost(ruleHost).build();
+        when(rules.findPreparedHttpRules(incomingHost, "/start", "GET")).thenReturn(List.of(rule));
+        when(matcher.prepareBody("")).thenReturn(ConditionMatcher.PreparedBody.empty());
+        HttpMockPipeline pipeline = new HttpMockPipeline(matcher, mock(RuleService.class),
+                mock(RequestLogService.class), rules, mock(RestTemplate.class), forwarder);
+        MockRequest request = request(incomingHost).toBuilder().body("")
+                .headers(Map.of("X-Original-Host", incomingHost)).build();
+
+        var result = pipeline.execute(request);
+
+        assertThat(result.isMatched()).isTrue();
+        return result.getResponse();
     }
 
     private MockRequest request(String targetHost) {

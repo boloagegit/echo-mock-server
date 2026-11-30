@@ -24,7 +24,9 @@ const fmtCond = s => s ? s.split(';').filter(x=>x).join('\n') : '';
 const forwardTargetLabel = rule => {
     const mode = rule?.forwardTargetMode || '';
     const protocol = String(rule?.protocol || '').toUpperCase();
-    if (mode === 'ORIGINAL_HOST') { return _t('modal.forwardOriginalHost'); }
+    if (mode === 'ORIGINAL_HOST') {
+        return rule.forwardOriginalHost ? _t('modal.forwardOriginalHostOverride') : _t('modal.forwardOriginalHost');
+    }
     if (mode === 'DEFAULT_CONNECTION') {
         return _t(protocol === 'JMS' ? 'modal.forwardDefaultJmsConnection' : 'modal.forwardDefaultConnection');
     }

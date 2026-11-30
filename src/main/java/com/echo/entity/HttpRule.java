@@ -50,6 +50,8 @@ public class HttpRule extends BaseRule {
 
     private Long httpTargetConnectionId;
 
+    private String forwardOriginalHost;
+
     /** 
      * Target host
      * <p>is used to distinguish different backend services. It can be empty to match all hosts.

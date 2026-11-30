@@ -53,6 +53,7 @@ public class RuleApplyMapper {
                 .action(spec.getAction())
                 .forwardTargetMode(spec.getForwardTargetMode())
                 .httpTargetConnectionId(spec.getHttpTargetConnectionId())
+                .forwardOriginalHost(spec.getForwardOriginalHost())
                 .jmsTargetConnectionId(spec.getJmsTargetConnectionId())
                 .faultType(spec.getFaultType())
                 .scenarioName(spec.getScenarioName())
@@ -92,8 +93,12 @@ public class RuleApplyMapper {
         }
         if (forwarding) {
             spec.forwardTargetMode(dto.getForwardTargetMode());
-            if (http) spec.httpTargetConnectionId(dto.getHttpTargetConnectionId());
-            else spec.jmsTargetConnectionId(dto.getJmsTargetConnectionId());
+            if (http) {
+                spec.httpTargetConnectionId(dto.getHttpTargetConnectionId())
+                        .forwardOriginalHost(dto.getForwardOriginalHost());
+            } else {
+                spec.jmsTargetConnectionId(dto.getJmsTargetConnectionId());
+            }
         } else if (faulting) {
             if (http) {
                 spec.status(dto.getStatus());
