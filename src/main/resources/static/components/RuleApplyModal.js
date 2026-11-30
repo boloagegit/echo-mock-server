@@ -44,7 +44,7 @@ const RuleApplyModal = {
         'spec.responseId', 'spec.responseBody', 'spec.responseDescription',
         'spec.responseHeaders', 'spec.sseEnabled', 'spec.sseLoopEnabled',
         'spec.responseContentType', 'spec.forwardTargetMode', 'spec.httpTargetConnectionId',
-        'spec.jmsTargetConnectionId'
+        'spec.jmsTargetConnectionId', 'spec.forwardOriginalHost'
       ]);
       return (this.schema?.fields || []).filter(field => {
         const protocolMatches = !field.protocols?.length || !protocol || field.protocols.includes(protocol);
@@ -53,6 +53,8 @@ const RuleApplyModal = {
           && this.spec.faultType === 'CONNECTION_RESET'
           && field.path === 'spec.status';
         return protocolMatches && actionMatches
+          && (field.path !== 'spec.forwardOriginalHost'
+            || (this.spec.forwardTargetMode || 'ORIGINAL_HOST') === 'ORIGINAL_HOST')
           && !(faulting && faultExcluded.has(field.path))
           && !connectionResetStatus;
       });

@@ -220,21 +220,20 @@ public class HttpMockPipeline extends AbstractMockPipeline<HttpRule> {
 
     @Override
     protected MockResponse forwardMatchedRule(HttpRule rule, MockRequest request) {
+        if (outboundForwarder != null) {
+            return forwardMatchedRuleAsync(rule, request).toCompletableFuture().join();
+        }
         HttpForwardTargetMode mode = rule.getForwardTargetMode() == null
                 ? HttpForwardTargetMode.ORIGINAL_HOST : rule.getForwardTargetMode();
-        if (mode == HttpForwardTargetMode.ORIGINAL_HOST) {
+        if (mode == HttpForwardTargetMode.ORIGINAL_HOST && rule.getForwardOriginalHost() == null) {
             if (hasOriginalHost(request)) return forwardToOriginalHost(request);
             return MockResponse.builder().status(502)
                     .body("Proxy error: X-Original-Host is required for this forwarding rule")
                     .matched(true).forwarded(true)
                     .proxyError("X-Original-Host is required for this forwarding rule").build();
         }
-        if (outboundForwarder == null) {
-            return MockResponse.builder().status(502).body("Proxy error: HTTP profile forwarder unavailable")
-                    .matched(true).forwarded(true).proxyError("HTTP profile forwarder unavailable").build();
-        }
-        return outboundForwarder.forward(request, rule.getHttpTargetConnectionId(),
-                mode == HttpForwardTargetMode.DEFAULT_CONNECTION);
+        return MockResponse.builder().status(502).body("Proxy error: HTTP profile forwarder unavailable")
+                .matched(true).forwarded(true).proxyError("HTTP profile forwarder unavailable").build();
     }
 
     @Override
@@ -247,6 +246,9 @@ public class HttpMockPipeline extends AbstractMockPipeline<HttpRule> {
         HttpForwardTargetMode mode = rule.getForwardTargetMode() == null
                 ? HttpForwardTargetMode.ORIGINAL_HOST : rule.getForwardTargetMode();
         if (mode == HttpForwardTargetMode.ORIGINAL_HOST) {
+            if (rule.getForwardOriginalHost() != null) {
+                request = request.toBuilder().targetHost(rule.getForwardOriginalHost()).build();
+            }
             return outboundForwarder.forwardOriginalHostAsync(request, true);
         }
         return outboundForwarder.forwardAsync(request, rule.getHttpTargetConnectionId(),

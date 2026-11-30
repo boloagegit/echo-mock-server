@@ -218,6 +218,8 @@ const useRuleApply = ({ showToast, showConfirm, t, requireLogin, login, loadRule
                 || (http ? 'ORIGINAL_HOST' : 'DEFAULT_CONNECTION')) : null,
             httpTargetConnectionId: http && forwarding && form.forwardTargetMode === 'CONNECTION'
                 ? Number(form.httpTargetConnectionId) : null,
+            forwardOriginalHost: http && forwarding && (form.forwardTargetMode || 'ORIGINAL_HOST') === 'ORIGINAL_HOST'
+                ? (form.forwardOriginalHost || null) : null,
             jmsTargetConnectionId: !http && forwarding && form.forwardTargetMode === 'CONNECTION'
                 ? form.jmsTargetConnectionId : null,
             faultType: form.faultType || 'NONE',
@@ -292,6 +294,7 @@ const useRuleApply = ({ showToast, showConfirm, t, requireLogin, login, loadRule
                 forwardTargetMode: spec.forwardTargetMode
                     || (spec.protocol === 'JMS' ? 'DEFAULT_CONNECTION' : 'ORIGINAL_HOST'),
                 httpTargetConnectionId: spec.httpTargetConnectionId ?? null,
+                forwardOriginalHost: spec.forwardOriginalHost || '',
                 jmsTargetConnectionId: spec.jmsTargetConnectionId ?? null,
                 faultType: spec.faultType || 'NONE',
                 scenarioName: spec.scenarioName || '',
@@ -473,7 +476,7 @@ const useRuleApply = ({ showToast, showConfirm, t, requireLogin, login, loadRule
             'spec.responseId', 'spec.responseBody', 'spec.responseDescription',
             'spec.responseHeaders', 'spec.sseEnabled', 'spec.sseLoopEnabled',
             'spec.responseContentType', 'spec.forwardTargetMode', 'spec.httpTargetConnectionId',
-            'spec.jmsTargetConnectionId'
+            'spec.jmsTargetConnectionId', 'spec.forwardOriginalHost'
         ]);
         const fields = ruleApplySchema.value?.fields || [];
         for (const field of fields) {
@@ -482,6 +485,8 @@ const useRuleApply = ({ showToast, showConfirm, t, requireLogin, login, loadRule
             const protocolApplies = !field.protocols?.length || field.protocols.includes(protocol);
             const actionApplies = !field.actions?.length || field.actions.includes(action);
             const applicable = protocolApplies && actionApplies
+                && (field.path !== 'spec.forwardOriginalHost'
+                    || (document.spec.forwardTargetMode || 'ORIGINAL_HOST') === 'ORIGINAL_HOST')
                 && !(faulting && faultExcludedFields.has(field.path));
             const required = applicable && !(faulting
                 && document.spec.faultType === 'CONNECTION_RESET'

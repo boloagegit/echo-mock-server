@@ -619,6 +619,7 @@ const useRuleForm = (deps) => {
         form.value.action = 'MOCK';
         form.value.forwardTargetMode = p === 'JMS' ? 'DEFAULT_CONNECTION' : 'ORIGINAL_HOST';
         form.value.httpTargetConnectionId = null;
+        form.value.forwardOriginalHost = '';
         form.value.jmsTargetConnectionId = null;
         if (p === 'JMS') form.value.sseEnabled = false;
         loadTargetConnectionsForProtocol();
@@ -811,6 +812,9 @@ const useRuleForm = (deps) => {
         if (previewEdited && existingResponseBody === null) existingResponseBody = previewEditBody.value;
         const payload = { ...form.value };
         delete payload.advancedMatch;
+        payload.forwardOriginalHost = !faulting && payload.protocol === 'HTTP' && payload.action === 'FORWARD'
+            && (payload.forwardTargetMode || 'ORIGINAL_HOST') === 'ORIGINAL_HOST'
+            ? (payload.forwardOriginalHost || null) : null;
         if (matchSpec) {
             payload.matchSpec = matchSpec;
         } else {

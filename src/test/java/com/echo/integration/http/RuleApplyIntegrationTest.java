@@ -2,6 +2,7 @@ package com.echo.integration.http;
 
 import com.echo.dto.RuleApplyDocument;
 import com.echo.dto.RuleApplyResult;
+import com.echo.dto.RuleDto;
 import com.echo.entity.Protocol;
 import com.echo.integration.base.BaseIntegrationTest;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -21,6 +22,30 @@ class RuleApplyIntegrationTest extends BaseIntegrationTest {
 
     @Autowired
     private ObjectMapper objectMapper;
+
+    @Test
+    void savedRuleHostAppearsInTheManifestAndCanBeCleared() {
+        RuleDto rule = RuleDto.builder().protocol(Protocol.HTTP).action("FORWARD")
+                .matchKey("/apply/host-override").method("GET").targetHost("incoming.example")
+                .forwardOriginalHost(" downstream.example:8443 ").build();
+        var created = adminClient().postForEntity("/api/admin/rules", rule, RuleDto.class);
+        assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(created.getBody().getForwardOriginalHost()).isEqualTo("downstream.example:8443");
+
+        RuleApplyDocument manifest = adminClient().getForObject("/api/admin/rules/{id}/manifest",
+                RuleApplyDocument.class, created.getBody().getId());
+        assertThat(manifest.getSpec().getTargetHost()).isEqualTo("incoming.example");
+        assertThat(manifest.getSpec().getForwardOriginalHost()).isEqualTo("downstream.example:8443");
+        manifest.getSpec().setForwardOriginalHost("https://downstream.example/path");
+        var invalid = apply(manifest, Map.class);
+        assertThat(invalid.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(invalid.getBody()).containsEntry("path", "spec.forwardOriginalHost");
+
+        manifest.getSpec().setForwardOriginalHost(null);
+        var updated = apply(manifest, RuleApplyResult.class);
+        assertThat(updated.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(updated.getBody().resource().getSpec().getForwardOriginalHost()).isNull();
+    }
 
     @Test
     @DisplayName("Applying HTTP JSON creates and returns a reusable canonical resource")

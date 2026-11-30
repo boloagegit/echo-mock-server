@@ -356,6 +356,24 @@ test('a failed save never reports clean state and retains the draft', async () =
   assert.equal(h.form.saving.value, false);
 });
 
+test('an HTTP forward rule saves the incoming match host and the downstream override separately', async () => {
+  const h = formHarness(true);
+  await h.form.openCreate();
+  Object.assign(h.form.form.value, {
+    matchKey: '/forward',
+    targetHost: 'incoming.example',
+    action: 'FORWARD',
+    forwardOriginalHost: 'downstream.example:8443',
+  });
+
+  assert.equal(await h.form.saveRule(false), true);
+  const save = h.calls.find(call => call.options.method === 'POST');
+  const payload = JSON.parse(save.options.body);
+  assert.equal(payload.targetHost, 'incoming.example');
+  assert.equal(payload.forwardTargetMode, 'ORIGINAL_HOST');
+  assert.equal(payload.forwardOriginalHost, 'downstream.example:8443');
+});
+
 test('all sidebar buttons have permanent names and current-page semantics', () => {
   const sidebar = source('components/SidebarNav.js');
   const buttons = sidebar.match(/<button[^>]*class="nav-item"[^>]*>/g);

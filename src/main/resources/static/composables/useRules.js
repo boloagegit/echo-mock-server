@@ -620,7 +620,11 @@ const useRules = (deps) => {
     const rulePreviewLoading = ref({});
     const rulePreviewError = ref({});
     const hydrateForwardTarget = async (data) => {
-        if (data?.action !== 'FORWARD' || data?.forwardTargetMode === 'ORIGINAL_HOST') return;
+        if (data?.action !== 'FORWARD') return;
+        if (data.forwardTargetMode === 'ORIGINAL_HOST') {
+            if (data.forwardOriginalHost) data._forwardTargetEndpoint = 'https://' + data.forwardOriginalHost;
+            return;
+        }
         const protocol = String(data.protocol || '').toUpperCase();
         const isJms = protocol === 'JMS';
         const endpoint = isJms ? '/api/admin/jms-target-connections' : '/api/admin/http-target-connections';

@@ -68,6 +68,10 @@ public final class OriginalHostPolicy {
         return mode == Mode.LEGACY;
     }
 
+    static boolean isValidRuleHost(String host) {
+        return host.length() <= 255 && !"default".equalsIgnoreCase(host) && normalize(host) != null;
+    }
+
     /**
      * Returns {@code null} when {@code targetHost} may be forwarded to, otherwise the
      * rejection reason.

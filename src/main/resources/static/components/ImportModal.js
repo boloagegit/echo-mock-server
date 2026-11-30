@@ -172,7 +172,9 @@ const ImportModal = {
       return known ? reason : problem.message;
     },
     sourceConnectionLabel(requirement) {
-      if (requirement.mode === 'ORIGINAL_HOST') { return this.t('modal.importOriginalHostChoice'); }
+      if (requirement.mode === 'ORIGINAL_HOST') {
+        return requirement.sourceName || this.t('modal.importOriginalHostChoice');
+      }
       if (requirement.mode === 'DEFAULT_CONNECTION') {
         return requirement.sourceName
           ? this.t('modal.importSourceDefaultNamed', { name: requirement.sourceName })
@@ -184,14 +186,20 @@ const ImportModal = {
     sourceConnectionId(requirement) {
       return requirement.mode === 'CONNECTION' ? String(requirement.key || '').split(':').slice(2).join(':') : '';
     },
-    connectionLabel(option) {
-      if (option.mode === 'ORIGINAL_HOST') { return this.t('modal.importOriginalHostChoice'); }
+    connectionLabel(option, requirement) {
+      if (option.mode === 'ORIGINAL_HOST') {
+        return requirement.mode === 'ORIGINAL_HOST' && requirement.sourceName
+          ? this.t('modal.importKeepOriginalHostOverride', { host: requirement.sourceName })
+          : this.t('modal.importOriginalHostChoice');
+      }
       return option.mode === 'DEFAULT_CONNECTION'
         ? this.t('modal.importDefaultConnectionChoice', { name: option.name }) : option.name;
     },
     suggestionNote(requirement) {
       if (!requirement.suggestion || this.connectionMappings?.[requirement.key] !== requirement.suggestion) { return ''; }
-      if (requirement.mode === 'ORIGINAL_HOST') { return this.t('modal.importSuggestedHost'); }
+      if (requirement.mode === 'ORIGINAL_HOST') {
+        return requirement.sourceName ? '' : this.t('modal.importSuggestedHost');
+      }
       return requirement.mode === 'DEFAULT_CONNECTION' ? this.t('modal.importSuggestedDefault') : this.t('modal.importSuggestedName');
     },
     requirementRows(requirement) {
@@ -391,7 +399,7 @@ const ImportModal = {
                     <select class="import-target-select" :disabled="loading" :id="'import-connection-'+requirement.key" :aria-describedby="'import-source-'+requirement.key" :value="connectionMappings?.[requirement.key] || ''"
                       @change="$emit('set-connection', {key: requirement.key, selection: $event.target.value})">
                       <option value="" disabled>{{t('modal.importSelectConnection')}}</option>
-                      <option v-for="option in (preview.connections || []).filter(item => item.protocol===requirement.protocol)" :key="option.selection" :value="option.selection">{{connectionLabel(option)}}</option>
+                      <option v-for="option in (preview.connections || []).filter(item => item.protocol===requirement.protocol)" :key="option.selection" :value="option.selection">{{connectionLabel(option, requirement)}}</option>
                     </select>
                     <i class="bi bi-chevron-down" aria-hidden="true"></i>
                   </div>

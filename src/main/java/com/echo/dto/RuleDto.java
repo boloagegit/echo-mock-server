@@ -75,6 +75,8 @@ public class RuleDto {
     private String action;
     private String forwardTargetMode;
     private Long httpTargetConnectionId;
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private String forwardOriginalHost;
     private String jmsTargetConnectionId;
     private String faultType;
     private String scenarioName;

@@ -247,7 +247,9 @@ public class RuleImportService {
                                                 key,
                                                 source.getProtocol(),
                                                 modeOf(key),
-                                                source.getSourceConnectionName(),
+                                                "ORIGINAL_HOST".equals(modeOf(key))
+                                                        ? source.getForwardOriginalHost()
+                                                        : source.getSourceConnectionName(),
                                                 new ArrayList<>()))
                         .rows()
                         .add(number);
@@ -515,6 +517,10 @@ public class RuleImportService {
             mode = rule.getProtocol() == Protocol.HTTP ? "ORIGINAL_HOST" : "DEFAULT_CONNECTION";
         }
         mode = mode.toUpperCase(Locale.ROOT);
+        String host = normalized(rule.getForwardOriginalHost());
+        if (rule.getProtocol() == Protocol.HTTP && "ORIGINAL_HOST".equals(mode) && !host.isEmpty()) {
+            return "HTTP:ORIGINAL_HOST:" + host;
+        }
         Object id =
                 rule.getProtocol() == Protocol.HTTP
                         ? rule.getHttpTargetConnectionId()

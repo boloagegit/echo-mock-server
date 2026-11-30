@@ -226,6 +226,7 @@ const useAudit = (deps) => {
         correlationIdPattern: t('auditFields.correlationIdPattern'), body: t('auditFields.body'), contentType: t('auditFields.contentType'),
         groupId: t('auditFields.groupId'), name: t('auditFields.name'), sseEvents: t('auditFields.sseEvents'),
         action: t('auditFields.action'), faultType: t('auditFields.faultType'), forwardTargetMode: t('auditFields.forwardTargetMode'),
+        forwardOriginalHost: t('modal.forwardOriginalHostOverride'),
         httpTargetConnectionId: t('auditFields.httpTargetConnectionId'), jmsTargetConnectionId: t('auditFields.jmsTargetConnectionId')
     });
 

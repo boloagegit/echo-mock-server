@@ -359,6 +359,7 @@ public class RuleEditService {
     private void validateRuleFields(RuleDto dto) {
         validateScenarioFields(dto);
         validateScenarioFeature(dto);
+        normalizeForwardOriginalHost(dto);
         String value = dto.getFaultType();
         if (value == null || value.isBlank()) {
             return;
@@ -368,6 +369,22 @@ public class RuleEditService {
         } catch (IllegalArgumentException e) {
             throw new IllegalArgumentException("Unsupported faultType: " + value);
         }
+    }
+
+    private void normalizeForwardOriginalHost(RuleDto dto) {
+        String host = dto.getForwardOriginalHost();
+        if (!notBlank(host) || dto.getProtocol() != Protocol.HTTP
+                || !"FORWARD".equalsIgnoreCase(dto.getAction())
+                || (notBlank(dto.getFaultType()) && !FaultType.NONE.name().equals(dto.getFaultType()))
+                || (notBlank(dto.getForwardTargetMode()) && !"ORIGINAL_HOST".equals(dto.getForwardTargetMode()))) {
+            dto.setForwardOriginalHost(null);
+            return;
+        }
+        host = host.trim();
+        if (!OriginalHostPolicy.isValidRuleHost(host)) {
+            throw new IllegalArgumentException("forwardOriginalHost must be a host or host:port");
+        }
+        dto.setForwardOriginalHost(host);
     }
 
     /**
