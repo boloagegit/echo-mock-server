@@ -158,6 +158,8 @@ echo:
       session-cache-size: 8       # Maximum idle Session instances retained per target version; 0 disables caching. Each request has its own reply queue.
       # Preserve the provider's connection, retry, and failover policies by default; validate actual ESB failure behavior before enabling this option.
       bounded-waits-enabled: ${ECHO_JMS_FORWARD_BOUNDED_WAITS_ENABLED:false}
+    credential-key: ${ECHO_JMS_CREDENTIAL_KEY:}  # Explicit encryption secret for stored forwarding credentials; otherwise load/generate an installation key.
+    credential-key-file: ${ECHO_JMS_CREDENTIAL_KEY_FILE:./data/jms-credential.key}  # Keep this file across restarts; never commit it.
     queue: ECHO.REQUEST      # Source queue listened to by Echo; external services send messages here.
     # Opt in to source rollback when a reply fails. Redelivery can repeat processing and downstream effects.
     rollback-on-reply-failure: ${ECHO_JMS_ROLLBACK_ON_REPLY_FAILURE:false}

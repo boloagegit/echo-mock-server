@@ -38,7 +38,8 @@ echo:
     forward:
       session-cache-size: 8     # Idle outbound sessions per target; 0 disables reuse
       bounded-waits-enabled: false # Preserve provider retry/failover policy; opt in only after ESB fault testing
-    credential-key: ${ECHO_JMS_CREDENTIAL_KEY} # Encrypts stored forwarding credentials
+    credential-key: ${ECHO_JMS_CREDENTIAL_KEY:} # Explicit encryption key for stored forwarding credentials; empty uses credential-key-file
+    credential-key-file: ./data/jms-credential.key # Generated installation key; persist across restarts
     port: 61616                 # Artemis listen port
     queue: ECHO.REQUEST         # Queue to listen on
     endpoint-field: ServiceName # Field to extract endpoint identifier from message body
@@ -158,3 +159,9 @@ ADMIN can manage built-in accounts via the admin UI:
 If `ECHO_REMEMBER_ME_KEY` is set to an existing non-placeholder secret, cookie signing stays unchanged. Otherwise Echo creates a random installation key in `ECHO_REMEMBER_ME_KEY_FILE` (default `./data/remember-me.key`) and reuses it across restarts. Keep this file private and persistent; it is not a request log and has no rotating history. Linux permissions are restricted to the owner; on Windows restrict the data directory ACL to the service account. A path such as `C:/Echo/data/remember-me.key` can be configured.
 
 Read-only deployments must supply a secret explicitly or a writable persistent key path. Instances that share remember-me cookies must share the same configured key or protected key file. Do not commit the key. An unreadable or corrupt key file fails startup rather than silently reverting to a public key. Deployments using the previous public placeholders must sign in once after upgrading; explicitly configured non-placeholder keys retain their existing cookies. Changing a local password or disabling its account still invalidates that account's remembered sign-in.
+
+## Forwarding credential key storage
+
+Stored JMS forwarding passwords and HTTP target connection secrets are encrypted independently of `ECHO_REMEMBER_ME_KEY`. If `ECHO_JMS_CREDENTIAL_KEY` is set to a non-placeholder secret, Echo uses it directly without writing a key file. Otherwise Echo creates a random installation key in `ECHO_JMS_CREDENTIAL_KEY_FILE` (default `./data/jms-credential.key`) and reuses it across restarts.
+
+Keep this file private and persistent across restarts; multi-instance deployments sharing a database must share the same `ECHO_JMS_CREDENTIAL_KEY` or protected key file. An unreadable or corrupt key file fails startup. If an older deployment previously relied on `ECHO_REMEMBER_ME_KEY` for forwarding credentials, set `ECHO_JMS_CREDENTIAL_KEY` to that value; deployments that used the old public default should re-save stored forwarding passwords once after upgrading.

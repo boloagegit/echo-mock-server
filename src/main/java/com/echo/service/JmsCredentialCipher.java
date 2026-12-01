@@ -1,5 +1,6 @@
 package com.echo.service;
 
+import com.echo.config.PersistentSecretKey;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
@@ -7,15 +8,18 @@ import org.springframework.stereotype.Component;
 import javax.crypto.Cipher;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.util.Base64;
+import java.util.Set;
 
-/** AES-GCM encryption for reversible JMS credentials stored in the application database. */
+/** AES-GCM encryption for reversible forwarding credentials stored in the application database. */
 @Component
 @Slf4j
 public final class JmsCredentialCipher {
@@ -24,19 +28,29 @@ public final class JmsCredentialCipher {
     private static final int IV_LENGTH = 12;
     private static final int TAG_BITS = 128;
     private static final String INSECURE_DEFAULT = "change-me-in-production";
+    private static final String DEFAULT_KEY_FILE = "./data/jms-credential.key";
+    private static final Set<String> PLACEHOLDERS = Set.of(INSECURE_DEFAULT);
 
     private final SecretKeySpec key;
     private final SecureRandom secureRandom = new SecureRandom();
 
     public JmsCredentialCipher(Environment environment) {
         String configuredKey = environment.getProperty("echo.jms.credential-key");
-        if (configuredKey == null || configuredKey.isBlank()) {
-            configuredKey = environment.getProperty("echo.remember-me.key", INSECURE_DEFAULT);
-        }
+        String configuredKeyFile = environment.getProperty("echo.jms.credential-key-file", DEFAULT_KEY_FILE);
         if (INSECURE_DEFAULT.equals(configuredKey)) {
-            log.warn("JMS credential encryption is using the default key; set ECHO_JMS_CREDENTIAL_KEY");
+            log.warn("Ignoring placeholder ECHO_JMS_CREDENTIAL_KEY value; using persistent key file {}",
+                    configuredKeyFile);
         }
-        this.key = new SecretKeySpec(sha256(configuredKey), "AES");
+        Path keyFilePath = (configuredKeyFile == null || configuredKeyFile.isBlank())
+                ? null : Path.of(configuredKeyFile);
+        String resolvedKey;
+        try {
+            resolvedKey = PersistentSecretKey.resolve(configuredKey, keyFilePath, "JMS credential", PLACEHOLDERS);
+        } catch (IOException e) {
+            throw new IllegalStateException(
+                    "Unable to load or generate JMS credential key file: " + configuredKeyFile, e);
+        }
+        this.key = new SecretKeySpec(sha256(resolvedKey), "AES");
     }
 
     public String encrypt(String plaintext) {
@@ -76,7 +90,7 @@ public final class JmsCredentialCipher {
             return new String(cipher.doFinal(encrypted), StandardCharsets.UTF_8);
         } catch (GeneralSecurityException | IllegalArgumentException e) {
             throw new IllegalStateException(
-                    "Unable to decrypt JMS credential; verify ECHO_JMS_CREDENTIAL_KEY", e);
+                    "Unable to decrypt JMS credential; verify ECHO_JMS_CREDENTIAL_KEY or ECHO_JMS_CREDENTIAL_KEY_FILE", e);
         }
     }
 
