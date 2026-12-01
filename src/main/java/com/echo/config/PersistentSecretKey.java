@@ -23,6 +23,7 @@ import java.util.concurrent.TimeUnit;
 public final class PersistentSecretKey {
 
     private static final SecureRandom RANDOM = new SecureRandom();
+    private static final Object LOCK = new Object();
 
     private PersistentSecretKey() {
     }
@@ -50,7 +51,17 @@ public final class PersistentSecretKey {
         }
     }
 
-    public static synchronized String resolve(
+    public static String resolve(
+            String configured,
+            Path file,
+            String keyPurpose,
+            Set<String> disallowedPlaceholders) throws IOException {
+        synchronized (LOCK) {
+            return resolveLocked(configured, file, keyPurpose, disallowedPlaceholders);
+        }
+    }
+
+    private static String resolveLocked(
             String configured,
             Path file,
             String keyPurpose,
