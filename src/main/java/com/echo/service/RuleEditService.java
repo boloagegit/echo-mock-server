@@ -360,6 +360,7 @@ public class RuleEditService {
         validateScenarioFields(dto);
         validateScenarioFeature(dto);
         normalizeForwardOriginalHost(dto);
+        normalizeForwardOverrides(dto);
         String value = dto.getFaultType();
         if (value == null || value.isBlank()) {
             return;
@@ -385,6 +386,17 @@ public class RuleEditService {
             throw new IllegalArgumentException("forwardOriginalHost must be a host or host:port");
         }
         dto.setForwardOriginalHost(host);
+    }
+
+    private void normalizeForwardOverrides(RuleDto dto) {
+        if (dto.getForwardOverrides() == null || dto.getForwardOverrides().isNull()
+                || dto.getProtocol() != Protocol.HTTP
+                || !"FORWARD".equalsIgnoreCase(dto.getAction())
+                || (notBlank(dto.getFaultType()) && !FaultType.NONE.name().equals(dto.getFaultType()))) {
+            dto.setForwardOverrides(null);
+            return;
+        }
+        dto.setForwardOverrides(HttpForwardOverrides.normalizeNode(dto.getForwardOverrides()));
     }
 
     /**

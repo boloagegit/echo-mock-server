@@ -48,6 +48,33 @@ class RuleApplyIntegrationTest extends BaseIntegrationTest {
     }
 
     @Test
+    void savedRuleForwardOverridesAppearInManifestAndValidate() throws Exception {
+        var overrides = objectMapper.readTree("""
+                {"path":"/v2/orders","setHeaders":{"X-Env":"UAT"},"removeHeaders":["X-Debug"],"setQuery":{"env":"uat"},"removeQuery":["mock"]}
+                """);
+        RuleDto rule = RuleDto.builder().protocol(Protocol.HTTP).action("FORWARD")
+                .matchKey("/apply/forward-overrides").method("GET").targetHost("incoming.example")
+                .forwardOverrides(overrides).build();
+        var created = adminClient().postForEntity("/api/admin/rules", rule, RuleDto.class);
+        assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(created.getBody().getForwardOverrides()).isEqualTo(overrides);
+
+        RuleApplyDocument manifest = adminClient().getForObject("/api/admin/rules/{id}/manifest",
+                RuleApplyDocument.class, created.getBody().getId());
+        assertThat(manifest.getSpec().getForwardOverrides()).isEqualTo(overrides);
+
+        manifest.getSpec().setForwardOverrides(objectMapper.readTree("{\"setHeaders\":{\"Host\":\"evil.example\"}}"));
+        var invalid = apply(manifest, Map.class);
+        assertThat(invalid.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(invalid.getBody()).containsEntry("path", "spec.forwardOverrides");
+
+        manifest.getSpec().setForwardOverrides(null);
+        var updated = apply(manifest, RuleApplyResult.class);
+        assertThat(updated.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(updated.getBody().resource().getSpec().getForwardOverrides()).isNull();
+    }
+
+    @Test
     @DisplayName("Applying HTTP JSON creates and returns a reusable canonical resource")
     void applyHttpRuleCreatesThenUpdatesWithResourceVersion() throws Exception {
         RuleApplyDocument create = httpDocument("/apply/orders", "POST", "initial");

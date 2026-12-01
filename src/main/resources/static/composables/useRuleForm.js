@@ -620,6 +620,7 @@ const useRuleForm = (deps) => {
         form.value.forwardTargetMode = p === 'JMS' ? 'DEFAULT_CONNECTION' : 'ORIGINAL_HOST';
         form.value.httpTargetConnectionId = null;
         form.value.forwardOriginalHost = '';
+        form.value.forwardOverrides = null;
         form.value.jmsTargetConnectionId = null;
         if (p === 'JMS') form.value.sseEnabled = false;
         loadTargetConnectionsForProtocol();
@@ -630,7 +631,7 @@ const useRuleForm = (deps) => {
 
     const resetForm = () => {
         const protocol = localStorage.getItem('lastProtocol') || 'HTTP';
-        return { protocol, action: 'MOCK', forwardTargetMode: protocol === 'JMS' ? 'DEFAULT_CONNECTION' : 'ORIGINAL_HOST', httpTargetConnectionId: null, jmsTargetConnectionId: null, targetHost: '', matchKey: '', method: 'GET', status: 200, delayMs: 0, maxDelayMs: null, priority: 0, responseBody: '', responseDescription: '', responseHeaders: '', bodyCondition: '', queryCondition: '', headerCondition: '', description: '', enabled: true, isProtected: false, tags: '', responseMode: 'new', responseId: null, sseEnabled: false, sseLoopEnabled: false, faultType: 'NONE', scenarioName: '', requiredScenarioState: '', newScenarioState: '' };
+        return { protocol, action: 'MOCK', forwardTargetMode: protocol === 'JMS' ? 'DEFAULT_CONNECTION' : 'ORIGINAL_HOST', httpTargetConnectionId: null, forwardOriginalHost: '', forwardOverrides: null, jmsTargetConnectionId: null, targetHost: '', matchKey: '', method: 'GET', status: 200, delayMs: 0, maxDelayMs: null, priority: 0, responseBody: '', responseDescription: '', responseHeaders: '', bodyCondition: '', queryCondition: '', headerCondition: '', description: '', enabled: true, isProtected: false, tags: '', responseMode: 'new', responseId: null, sseEnabled: false, sseLoopEnabled: false, faultType: 'NONE', scenarioName: '', requiredScenarioState: '', newScenarioState: '' };
     };
 
     const onResponseModeChange = () => {
@@ -815,6 +816,9 @@ const useRuleForm = (deps) => {
         payload.forwardOriginalHost = !faulting && payload.protocol === 'HTTP' && payload.action === 'FORWARD'
             && (payload.forwardTargetMode || 'ORIGINAL_HOST') === 'ORIGINAL_HOST'
             ? (payload.forwardOriginalHost || null) : null;
+        payload.forwardOverrides = !faulting && payload.protocol === 'HTTP' && payload.action === 'FORWARD'
+            && payload.forwardOverrides && Object.keys(payload.forwardOverrides).length > 0
+            ? payload.forwardOverrides : null;
         if (matchSpec) {
             payload.matchSpec = matchSpec;
         } else {

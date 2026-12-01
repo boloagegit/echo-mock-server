@@ -44,7 +44,7 @@ const RuleApplyModal = {
         'spec.responseId', 'spec.responseBody', 'spec.responseDescription',
         'spec.responseHeaders', 'spec.sseEnabled', 'spec.sseLoopEnabled',
         'spec.responseContentType', 'spec.forwardTargetMode', 'spec.httpTargetConnectionId',
-        'spec.jmsTargetConnectionId', 'spec.forwardOriginalHost'
+        'spec.jmsTargetConnectionId', 'spec.forwardOriginalHost', 'spec.forwardOverrides'
       ]);
       return (this.schema?.fields || []).filter(field => {
         const protocolMatches = !field.protocols?.length || !protocol || field.protocols.includes(protocol);

@@ -103,6 +103,7 @@ public class RuleApplyDocument {
         private String forwardTargetMode;
         private Long httpTargetConnectionId;
         private String forwardOriginalHost;
+        private JsonNode forwardOverrides;
         private String jmsTargetConnectionId;
         private String faultType;
         private String scenarioName;

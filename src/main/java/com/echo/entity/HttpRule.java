@@ -52,6 +52,9 @@ public class HttpRule extends BaseRule {
 
     private String forwardOriginalHost;
 
+    @Column(length = Length.LONG32)
+    private String forwardOverrides;
+
     /** 
      * Target host
      * <p>is used to distinguish different backend services. It can be empty to match all hosts.

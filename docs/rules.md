@@ -70,6 +70,15 @@ request supplies a different header value. With the field blank, the request hea
 destination. The deployment's [X-Original-Host policy](install.md#restricting-x-original-host-targets)
 applies to the resolved host.
 
+### Advanced HTTP forwarding overrides (`forwardOverrides`)
+
+All HTTP forwarding modes (`ORIGINAL_HOST`, `DEFAULT_CONNECTION`, and `CONNECTION`) also support
+optional request overrides under **Advanced Settings** (or `spec.forwardOverrides` in Rule Apply):
+
+- `path`: replace the outbound request path (must start with `/`, no query/fragment/`..`).
+- `setHeaders` / `removeHeaders`: add, replace, or remove outbound request headers (transport-critical headers such as `Host`, `Content-Length`, `Transfer-Encoding`, `Connection`, and `X-Original-Host` cannot be overridden).
+- `setQuery` / `removeQuery`: add, replace, or remove outbound query parameters.
+
 ### JMS Rule
 
 ```json
