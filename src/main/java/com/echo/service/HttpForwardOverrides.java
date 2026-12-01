@@ -58,14 +58,25 @@ public final class HttpForwardOverrides {
     private HttpForwardOverrides() {
     }
 
-    public record Spec(
+    private record Spec(
             String path,
             Map<String, String> setHeaders,
             List<String> removeHeaders,
             Map<String, String> setQuery,
             List<String> removeQuery) {
 
-        public boolean isEmpty() {
+        private Spec {
+            setHeaders = setHeaders == null || setHeaders.isEmpty()
+                    ? Map.of() : java.util.Collections.unmodifiableMap(new LinkedHashMap<>(setHeaders));
+            removeHeaders = removeHeaders == null || removeHeaders.isEmpty()
+                    ? List.of() : List.copyOf(removeHeaders);
+            setQuery = setQuery == null || setQuery.isEmpty()
+                    ? Map.of() : java.util.Collections.unmodifiableMap(new LinkedHashMap<>(setQuery));
+            removeQuery = removeQuery == null || removeQuery.isEmpty()
+                    ? List.of() : List.copyOf(removeQuery);
+        }
+
+        private boolean isEmpty() {
             return path == null
                     && setHeaders.isEmpty()
                     && removeHeaders.isEmpty()
