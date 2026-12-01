@@ -985,12 +985,12 @@ const RuleEditModal = {
                                         <div class="form-group">
                                             <div class="forward-kv-header">
                                                 <span class="form-label">{{t('modal.forwardSetHeaders')}}</span>
-                                                <button type="button" class="btn btn-sm btn-outline" @click="addForwardSetHeader"><i class="bi bi-plus-lg"></i> {{t('modal.forwardAddRow')}}</button>
+                                                <ui-button variant="secondary" size="compact" @click="addForwardSetHeader"><i class="bi bi-plus-lg"></i> {{t('modal.forwardAddRow')}}</ui-button>
                                             </div>
                                             <div v-for="(row, idx) in forwardSetHeaderRows" :key="'fh-'+idx" class="forward-kv-row">
                                                 <input type="text" class="form-control" v-model="row.key" @input="syncForwardSetHeaders" :placeholder="t('modal.condPlaceholderHeader')" autocomplete="off" spellcheck="false">
                                                 <input type="text" class="form-control" v-model="row.value" @input="syncForwardSetHeaders" :placeholder="t('modal.condPlaceholderValue')" autocomplete="off" spellcheck="false">
-                                                <button type="button" class="btn-icon btn-icon-danger" @click="removeForwardSetHeader(idx)" :aria-label="t('modal.removeConditionLabel',{index:idx+1})"><i class="bi bi-x-lg"></i></button>
+                                                <ui-button variant="danger" size="compact" @click="removeForwardSetHeader(idx)" :aria-label="t('modal.removeConditionLabel',{index:idx+1})"><i class="bi bi-x-lg"></i></ui-button>
                                             </div>
                                         </div>
                                         <div class="form-group">
@@ -1002,12 +1002,12 @@ const RuleEditModal = {
                                         <div class="form-group">
                                             <div class="forward-kv-header">
                                                 <span class="form-label">{{t('modal.forwardSetQuery')}}</span>
-                                                <button type="button" class="btn btn-sm btn-outline" @click="addForwardSetQuery"><i class="bi bi-plus-lg"></i> {{t('modal.forwardAddRow')}}</button>
+                                                <ui-button variant="secondary" size="compact" @click="addForwardSetQuery"><i class="bi bi-plus-lg"></i> {{t('modal.forwardAddRow')}}</ui-button>
                                             </div>
                                             <div v-for="(row, idx) in forwardSetQueryRows" :key="'fq-'+idx" class="forward-kv-row">
                                                 <input type="text" class="form-control" v-model="row.key" @input="syncForwardSetQuery" :placeholder="t('modal.condPlaceholderParam')" autocomplete="off" spellcheck="false">
                                                 <input type="text" class="form-control" v-model="row.value" @input="syncForwardSetQuery" :placeholder="t('modal.condPlaceholderValue')" autocomplete="off" spellcheck="false">
-                                                <button type="button" class="btn-icon btn-icon-danger" @click="removeForwardSetQuery(idx)" :aria-label="t('modal.removeConditionLabel',{index:idx+1})"><i class="bi bi-x-lg"></i></button>
+                                                <ui-button variant="danger" size="compact" @click="removeForwardSetQuery(idx)" :aria-label="t('modal.removeConditionLabel',{index:idx+1})"><i class="bi bi-x-lg"></i></ui-button>
                                             </div>
                                         </div>
                                         <div class="form-group">
