@@ -1455,6 +1455,10 @@ textarea.form-control { min-height: 80px; font-family: var(--font-mono); font-si
 .forward-connection-select:hover .forward-connection-select-indicator { color: var(--text) }
 .forward-connection-select:focus-within .forward-connection-select-indicator { background: var(--surface-primary-soft); color: var(--primary) }
 .forward-settings > .result-advanced-disclosure { width: 100%; max-width: 720px; margin-top: var(--block-gap) }
+.forward-overrides-section { display: flex; flex-direction: column; gap: var(--space-md); margin-top: var(--space-md); padding-top: var(--space-md); border-top: 1px solid var(--border) }
+.forward-kv-header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); margin-bottom: var(--space-xs) }
+.forward-kv-header .form-label { margin-bottom: 0 }
+.forward-kv-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: var(--space-sm); align-items: center; margin-top: var(--space-xs) }
 .forward-summary {
     display: grid;
     gap: var(--space-md);

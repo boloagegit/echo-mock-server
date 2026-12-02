@@ -223,6 +223,7 @@ public class HttpMockPipeline extends AbstractMockPipeline<HttpRule> {
         if (outboundForwarder != null) {
             return forwardMatchedRuleAsync(rule, request).toCompletableFuture().join();
         }
+        request = com.echo.service.HttpForwardOverrides.apply(request, rule.getForwardOverrides());
         HttpForwardTargetMode mode = rule.getForwardTargetMode() == null
                 ? HttpForwardTargetMode.ORIGINAL_HOST : rule.getForwardTargetMode();
         if (mode == HttpForwardTargetMode.ORIGINAL_HOST && rule.getForwardOriginalHost() == null) {
@@ -243,6 +244,7 @@ public class HttpMockPipeline extends AbstractMockPipeline<HttpRule> {
             return CompletableFuture.completedFuture(forwardMatchedRule(rule, request));
         }
         request = prepareForwardRequest(request);
+        request = com.echo.service.HttpForwardOverrides.apply(request, rule.getForwardOverrides());
         HttpForwardTargetMode mode = rule.getForwardTargetMode() == null
                 ? HttpForwardTargetMode.ORIGINAL_HOST : rule.getForwardTargetMode();
         if (mode == HttpForwardTargetMode.ORIGINAL_HOST) {

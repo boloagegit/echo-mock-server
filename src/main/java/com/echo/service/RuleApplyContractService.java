@@ -81,6 +81,7 @@ public class RuleApplyContractService {
                     field("spec.forwardTargetMode", "string", FORWARD_TARGET_MODES, null, null, null, null, null, FORWARD_ONLY, null, null, false),
                     field("spec.httpTargetConnectionId", "integer", null, 1L, null, null, null, HTTP_ONLY, FORWARD_ONLY, "HTTP_FORWARD_CONNECTION", null, false),
                     field("spec.forwardOriginalHost", "string", null, null, null, 255, null, HTTP_ONLY, FORWARD_ONLY, null, null, false),
+                    field("spec.forwardOverrides", "object", null, null, null, null, null, HTTP_ONLY, FORWARD_ONLY, null, null, false),
                     field("spec.jmsTargetConnectionId", "string", null, null, null, 64, null, JMS_ONLY, FORWARD_ONLY, "JMS_FORWARD_CONNECTION", null, false),
                     field("spec.faultType", "string", FAULT_TYPES, null, null, null, "NONE", null, null, null, null, false),
                     field("spec.scenarioName", "string", null, null, null, 100, null, null, null, null, null, false),
@@ -277,6 +278,7 @@ public class RuleApplyContractService {
         rejectPresent("spec.forwardTargetMode", spec.getForwardTargetMode(), "HTTP MOCK");
         rejectPresent("spec.httpTargetConnectionId", spec.getHttpTargetConnectionId(), "HTTP MOCK");
         rejectPresent("spec.forwardOriginalHost", spec.getForwardOriginalHost(), "HTTP MOCK");
+        rejectPresent("spec.forwardOverrides", spec.getForwardOverrides(), "HTTP MOCK");
         rejectPresent("spec.jmsTargetConnectionId", spec.getJmsTargetConnectionId(), "HTTP MOCK");
         range("spec.status", spec.getStatus(), 100, 599);
         validateStringMap("spec.responseHeaders", spec.getResponseHeaders(), true);
@@ -313,6 +315,13 @@ public class RuleApplyContractService {
         } else if (host != null && !host.isBlank() && !OriginalHostPolicy.isValidRuleHost(host.trim())) {
             fail("INVALID_VALUE", "spec.forwardOriginalHost", "Use a host or host:port");
         }
+        if (spec.getForwardOverrides() != null && !spec.getForwardOverrides().isNull()) {
+            try {
+                HttpForwardOverrides.toStored(spec.getForwardOverrides());
+            } catch (IllegalArgumentException e) {
+                fail("INVALID_VALUE", "spec.forwardOverrides", e.getMessage());
+            }
+        }
         if ("CONNECTION".equals(mode)) {
             if (spec.getHttpTargetConnectionId() == null) {
                 fail("REQUIRED", "spec.httpTargetConnectionId",
@@ -336,6 +345,7 @@ public class RuleApplyContractService {
         rejectPresent("spec.responseContentType", spec.getResponseContentType(), "JMS");
         rejectPresent("spec.httpTargetConnectionId", spec.getHttpTargetConnectionId(), "JMS");
         rejectPresent("spec.forwardOriginalHost", spec.getForwardOriginalHost(), "JMS");
+        rejectPresent("spec.forwardOverrides", spec.getForwardOverrides(), "JMS");
         String action = normalized(spec.getAction(), "MOCK");
         allowed("spec.action", action, ACTIONS);
         if (isFaulting(spec)) {
@@ -372,6 +382,7 @@ public class RuleApplyContractService {
         rejectPresent("spec.forwardTargetMode", spec.getForwardTargetMode(), protocol + " FAULT");
         rejectPresent("spec.httpTargetConnectionId", spec.getHttpTargetConnectionId(), protocol + " FAULT");
         rejectPresent("spec.forwardOriginalHost", spec.getForwardOriginalHost(), protocol + " FAULT");
+        rejectPresent("spec.forwardOverrides", spec.getForwardOverrides(), protocol + " FAULT");
         rejectPresent("spec.jmsTargetConnectionId", spec.getJmsTargetConnectionId(), protocol + " FAULT");
         if ("HTTP".equals(protocol)) {
             if ("FORWARD".equals(normalized(spec.getAction(), "MOCK"))) {

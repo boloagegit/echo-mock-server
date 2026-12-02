@@ -46,7 +46,7 @@ class RuleApplyContractServiceTest {
                 "spec.status", "spec.responseHeaders", "spec.delayMs", "spec.maxDelayMs",
                 "spec.sseEnabled", "spec.sseLoopEnabled", "spec.responseContentType",
                 "spec.action", "spec.forwardTargetMode", "spec.httpTargetConnectionId",
-                "spec.forwardOriginalHost", "spec.jmsTargetConnectionId",
+                "spec.forwardOriginalHost", "spec.forwardOverrides", "spec.jmsTargetConnectionId",
                 "spec.faultType", "spec.scenarioName", "spec.requiredScenarioState",
                 "spec.newScenarioState");
 

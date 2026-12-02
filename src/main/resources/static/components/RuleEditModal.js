@@ -420,17 +420,106 @@ const RuleEditModal = {
             }
             return parts.join(' · ');
         });
-        const forwardAdvancedSummary = Vue.computed(() =>
-            hasAdvancedTiming() ? delaySummary.value : t('modal.advancedForwardHint')
-        );
+        const forwardOverridesCount = Vue.computed(() => {
+            const ov = props.form.forwardOverrides;
+            if (!ov || typeof ov !== 'object') return 0;
+            let count = 0;
+            if (ov.path) count += 1;
+            if (ov.setHeaders) count += Object.keys(ov.setHeaders).length;
+            if (Array.isArray(ov.removeHeaders)) count += ov.removeHeaders.length;
+            if (ov.setQuery) count += Object.keys(ov.setQuery).length;
+            if (Array.isArray(ov.removeQuery)) count += ov.removeQuery.length;
+            return count;
+        });
+        const updateForwardOverrides = mutator => {
+            const next = props.form.forwardOverrides && typeof props.form.forwardOverrides === 'object'
+                ? JSON.parse(JSON.stringify(props.form.forwardOverrides)) : {};
+            mutator(next);
+            if (!next.path) delete next.path;
+            if (!next.setHeaders || Object.keys(next.setHeaders).length === 0) delete next.setHeaders;
+            if (!Array.isArray(next.removeHeaders) || next.removeHeaders.length === 0) delete next.removeHeaders;
+            if (!next.setQuery || Object.keys(next.setQuery).length === 0) delete next.setQuery;
+            if (!Array.isArray(next.removeQuery) || next.removeQuery.length === 0) delete next.removeQuery;
+            props.form.forwardOverrides = Object.keys(next).length > 0 ? next : null;
+        };
+        const forwardOverridePath = Vue.computed({
+            get: () => props.form.forwardOverrides?.path || '',
+            set: val => updateForwardOverrides(ov => { ov.path = (val || '').trim(); })
+        });
+        const forwardSetHeaderRows = ref([]);
+        const forwardSetQueryRows = ref([]);
+        const loadForwardOverrideRows = () => {
+            const ov = props.form.forwardOverrides;
+            forwardSetHeaderRows.value = ov?.setHeaders
+                ? Object.entries(ov.setHeaders).map(([key, value]) => ({ key, value: String(value ?? '') }))
+                : [];
+            forwardSetQueryRows.value = ov?.setQuery
+                ? Object.entries(ov.setQuery).map(([key, value]) => ({ key, value: String(value ?? '') }))
+                : [];
+        };
+        const syncForwardSetHeaders = () => {
+            updateForwardOverrides(ov => {
+                const map = {};
+                for (const row of forwardSetHeaderRows.value) {
+                    const k = (row.key || '').trim();
+                    if (k) map[k] = row.value ?? '';
+                }
+                ov.setHeaders = map;
+            });
+        };
+        const addForwardSetHeader = () => {
+            forwardSetHeaderRows.value.push({ key: '', value: '' });
+        };
+        const removeForwardSetHeader = index => {
+            forwardSetHeaderRows.value.splice(index, 1);
+            syncForwardSetHeaders();
+        };
+        const forwardRemoveHeadersText = Vue.computed({
+            get: () => (props.form.forwardOverrides?.removeHeaders || []).join(', '),
+            set: val => updateForwardOverrides(ov => {
+                ov.removeHeaders = (val || '').split(',').map(s => s.trim()).filter(Boolean);
+            })
+        });
+        const syncForwardSetQuery = () => {
+            updateForwardOverrides(ov => {
+                const map = {};
+                for (const row of forwardSetQueryRows.value) {
+                    const k = (row.key || '').trim();
+                    if (k) map[k] = row.value ?? '';
+                }
+                ov.setQuery = map;
+            });
+        };
+        const addForwardSetQuery = () => {
+            forwardSetQueryRows.value.push({ key: '', value: '' });
+        };
+        const removeForwardSetQuery = index => {
+            forwardSetQueryRows.value.splice(index, 1);
+            syncForwardSetQuery();
+        };
+        const forwardRemoveQueryText = Vue.computed({
+            get: () => (props.form.forwardOverrides?.removeQuery || []).join(', '),
+            set: val => updateForwardOverrides(ov => {
+                ov.removeQuery = (val || '').split(',').map(s => s.trim()).filter(Boolean);
+            })
+        });
+        const forwardAdvancedSummary = Vue.computed(() => {
+            const parts = [];
+            if (hasAdvancedTiming()) parts.push(delaySummary.value);
+            if (props.form.protocol === 'HTTP' && forwardOverridesCount.value > 0) {
+                parts.push(t('modal.forwardOverridesSummary', { count: forwardOverridesCount.value }));
+            }
+            return parts.length > 0 ? parts.join(' · ') : t('modal.advancedForwardHint');
+        });
         const faultAdvancedSummary = Vue.computed(() =>
             hasAdvancedTiming() ? delaySummary.value : t('modal.advancedFaultHint')
         );
         const syncAdvancedDisclosure = () => {
             const timingConfigured = hasAdvancedTiming();
             mockAdvancedOpen.value = timingConfigured || responseHeaderCount.value > 0;
-            forwardAdvancedOpen.value = timingConfigured;
+            forwardAdvancedOpen.value = timingConfigured || forwardOverridesCount.value > 0;
             faultAdvancedOpen.value = timingConfigured;
+            loadForwardOverrideRows();
         };
         const setMockAdvancedOpen = event => { mockAdvancedOpen.value = event.currentTarget.open; };
         const setForwardAdvancedOpen = event => { forwardAdvancedOpen.value = event.currentTarget.open; };
@@ -469,7 +558,8 @@ const RuleEditModal = {
                 const target = selectedForwardTarget.value;
                 return target ? `${target.serverUrl} · ${target.queueName}` : '—';
             }
-            const path = !props.form.matchKey || props.form.matchKey === '*' ? '/…' : props.form.matchKey;
+            const overridePath = props.form.forwardOverrides?.path;
+            const path = overridePath || (!props.form.matchKey || props.form.matchKey === '*' ? '/…' : props.form.matchKey);
             if ((props.form.forwardTargetMode || 'ORIGINAL_HOST') === 'ORIGINAL_HOST') {
                 const host = props.form.forwardOriginalHost;
                 return (host ? 'https://' + host : 'X-Original-Host') + path;
@@ -588,6 +678,9 @@ const RuleEditModal = {
             responsePickerFilterOptions, setResponseMode,
             ruleModeDescription, faultEnabled, faultBehaviorHint, faultConnectionResetLabel,
             selectedForwardTarget, forwardSourceSummary, forwardTargetLabel, forwardDestinationUrl,
+            forwardOverridesCount, forwardOverridePath,
+            forwardSetHeaderRows, addForwardSetHeader, removeForwardSetHeader, syncForwardSetHeaders, forwardRemoveHeadersText,
+            forwardSetQueryRows, addForwardSetQuery, removeForwardSetQuery, syncForwardSetQuery, forwardRemoveQueryText,
             mockAdvancedOpen, forwardAdvancedOpen, faultAdvancedOpen,
             delaySummary, mockAdvancedSummary, forwardAdvancedSummary, faultAdvancedSummary,
             setMockAdvancedOpen, setForwardAdvancedOpen, setFaultAdvancedOpen,
@@ -879,6 +972,49 @@ const RuleEditModal = {
                                                 </div>
                                                 <div v-if="formErrors.maxDelayMs" class="invalid-feedback result-field-error">{{formErrors.maxDelayMs}}</div>
                                             </div>
+                                        </div>
+                                    </div>
+                                    <div v-if="form.protocol==='HTTP'" class="forward-overrides-section">
+                                        <div class="form-group">
+                                            <label class="form-label" for="ruleForwardOverridePath">{{t('modal.forwardOverridePath')}}</label>
+                                            <input id="ruleForwardOverridePath" class="form-control" type="text"
+                                                v-model="forwardOverridePath" maxlength="2048" placeholder="/v2/orders"
+                                                autocomplete="off" spellcheck="false">
+                                            <div class="sub-info source-host-hint">{{t('modal.forwardOverridePathHint')}}</div>
+                                        </div>
+                                        <div class="form-group">
+                                            <div class="forward-kv-header">
+                                                <span class="form-label">{{t('modal.forwardSetHeaders')}}</span>
+                                                <ui-button variant="secondary" size="compact" @click="addForwardSetHeader"><i class="bi bi-plus-lg"></i> {{t('modal.forwardAddRow')}}</ui-button>
+                                            </div>
+                                            <div v-for="(row, idx) in forwardSetHeaderRows" :key="'fh-'+idx" class="forward-kv-row">
+                                                <input type="text" class="form-control" v-model="row.key" @input="syncForwardSetHeaders" :placeholder="t('modal.condPlaceholderHeader')" autocomplete="off" spellcheck="false">
+                                                <input type="text" class="form-control" v-model="row.value" @input="syncForwardSetHeaders" :placeholder="t('modal.condPlaceholderValue')" autocomplete="off" spellcheck="false">
+                                                <ui-button variant="danger" size="compact" @click="removeForwardSetHeader(idx)" :aria-label="t('modal.removeConditionLabel',{index:idx+1})"><i class="bi bi-x-lg"></i></ui-button>
+                                            </div>
+                                        </div>
+                                        <div class="form-group">
+                                            <label class="form-label" for="ruleForwardRemoveHeaders">{{t('modal.forwardRemoveHeaders')}}</label>
+                                            <input id="ruleForwardRemoveHeaders" class="form-control" type="text"
+                                                v-model="forwardRemoveHeadersText" placeholder="X-Debug-Token, X-Trace-Id"
+                                                autocomplete="off" spellcheck="false">
+                                        </div>
+                                        <div class="form-group">
+                                            <div class="forward-kv-header">
+                                                <span class="form-label">{{t('modal.forwardSetQuery')}}</span>
+                                                <ui-button variant="secondary" size="compact" @click="addForwardSetQuery"><i class="bi bi-plus-lg"></i> {{t('modal.forwardAddRow')}}</ui-button>
+                                            </div>
+                                            <div v-for="(row, idx) in forwardSetQueryRows" :key="'fq-'+idx" class="forward-kv-row">
+                                                <input type="text" class="form-control" v-model="row.key" @input="syncForwardSetQuery" :placeholder="t('modal.condPlaceholderParam')" autocomplete="off" spellcheck="false">
+                                                <input type="text" class="form-control" v-model="row.value" @input="syncForwardSetQuery" :placeholder="t('modal.condPlaceholderValue')" autocomplete="off" spellcheck="false">
+                                                <ui-button variant="danger" size="compact" @click="removeForwardSetQuery(idx)" :aria-label="t('modal.removeConditionLabel',{index:idx+1})"><i class="bi bi-x-lg"></i></ui-button>
+                                            </div>
+                                        </div>
+                                        <div class="form-group">
+                                            <label class="form-label" for="ruleForwardRemoveQuery">{{t('modal.forwardRemoveQuery')}}</label>
+                                            <input id="ruleForwardRemoveQuery" class="form-control" type="text"
+                                                v-model="forwardRemoveQueryText" placeholder="mock, debug"
+                                                autocomplete="off" spellcheck="false">
                                         </div>
                                     </div>
                                 </div>

@@ -220,6 +220,8 @@ const useRuleApply = ({ showToast, showConfirm, t, requireLogin, login, loadRule
                 ? Number(form.httpTargetConnectionId) : null,
             forwardOriginalHost: http && forwarding && (form.forwardTargetMode || 'ORIGINAL_HOST') === 'ORIGINAL_HOST'
                 ? (form.forwardOriginalHost || null) : null,
+            forwardOverrides: http && forwarding && form.forwardOverrides && Object.keys(form.forwardOverrides).length > 0
+                ? form.forwardOverrides : null,
             jmsTargetConnectionId: !http && forwarding && form.forwardTargetMode === 'CONNECTION'
                 ? form.jmsTargetConnectionId : null,
             faultType: form.faultType || 'NONE',
@@ -295,6 +297,8 @@ const useRuleApply = ({ showToast, showConfirm, t, requireLogin, login, loadRule
                     || (spec.protocol === 'JMS' ? 'DEFAULT_CONNECTION' : 'ORIGINAL_HOST'),
                 httpTargetConnectionId: spec.httpTargetConnectionId ?? null,
                 forwardOriginalHost: spec.forwardOriginalHost || '',
+                forwardOverrides: spec.forwardOverrides && typeof spec.forwardOverrides === 'object'
+                    ? JSON.parse(JSON.stringify(spec.forwardOverrides)) : null,
                 jmsTargetConnectionId: spec.jmsTargetConnectionId ?? null,
                 faultType: spec.faultType || 'NONE',
                 scenarioName: spec.scenarioName || '',
@@ -476,7 +480,7 @@ const useRuleApply = ({ showToast, showConfirm, t, requireLogin, login, loadRule
             'spec.responseId', 'spec.responseBody', 'spec.responseDescription',
             'spec.responseHeaders', 'spec.sseEnabled', 'spec.sseLoopEnabled',
             'spec.responseContentType', 'spec.forwardTargetMode', 'spec.httpTargetConnectionId',
-            'spec.jmsTargetConnectionId', 'spec.forwardOriginalHost'
+            'spec.jmsTargetConnectionId', 'spec.forwardOriginalHost', 'spec.forwardOverrides'
         ]);
         const fields = ruleApplySchema.value?.fields || [];
         for (const field of fields) {

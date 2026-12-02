@@ -68,6 +68,14 @@
 `主機:連接埠`。規則命中後，即使請求標頭帶了不同的主機，Echo 也會轉發到規則指定的主機。
 留空時由請求標頭決定目的地。實際目的地仍受 [X-Original-Host 轉發限制](install.md#限制-x-original-host-目的地)約束。
 
+### 進階 HTTP 轉發覆寫（`forwardOverrides`）
+
+所有 HTTP 轉發模式（`ORIGINAL_HOST`、`DEFAULT_CONNECTION`、`CONNECTION`）皆可在「進階設定」或 Rule Apply 的 `spec.forwardOverrides` 中覆寫轉發請求內容：
+
+- `path`：覆寫轉發路徑（須以 `/` 開頭，不可含 query、fragment 或 `..`）。
+- `setHeaders` / `removeHeaders`：新增、覆寫或移除請求標頭（禁止覆寫 `Host`、`Content-Length`、`Transfer-Encoding`、`Connection`、`X-Original-Host` 等傳輸關鍵標頭）。
+- `setQuery` / `removeQuery`：新增、覆寫或移除查詢參數。
+
 ### JMS 規則
 
 ```json
