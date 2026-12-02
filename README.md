@@ -126,6 +126,38 @@ There is also a light theme:
 
 ## Performance
 
+### Latest Hot-Path & Memory Comparison vs WireMock 3.13.2
+
+Echo outperforms **WireMock 3.13.2 standalone** across all 5 HTTP scenarios in both throughput (**1.6×–6.8× faster with recording off; 4.2×–30.8× faster with recording on**) and P99 tail latency (**1.2×–45× lower**), while using **45% less post-GC heap** and **41% less GC pause time** when recording is enabled.
+
+Same Linux host, `-Xms1g -Xmx1g -XX:+UseG1GC`, HTTP/1.1 loopback, `wrk -t4 --latency` (5 s warmup + 10 s measurement per case), 0 server errors.
+
+**Recording off** (`echo.request-log.enabled=false` vs `--no-request-journal --disable-request-logging`):
+
+| Scenario | Echo (req/s) | WireMock 3.13.2 (req/s) | Throughput Ratio | Echo P99 | WireMock P99 |
+|---|---:|---:|---:|---:|---:|
+| `fixed-c16` (JSON + custom headers) | **17,827** | 3,608 | **4.94×** | **4.51 ms** | 27.61 ms |
+| `fixed-c64` (JSON + custom headers) | **31,485** | 7,065 | **4.46×** | **8.16 ms** | 40.63 ms |
+| `template-c16` (Handlebars template) | **23,806** | 3,515 | **6.77×** | **2.59 ms** | 23.77 ms |
+| `xml16k-c16` (16 KiB XML + XPath) | **13,678** | 2,370 | **5.77×** | **4.49 ms** | 28.05 ms |
+| `forward16k-c16` (16 KiB HTTP forward) | **2,858** | 1,812 | **1.58×** | **12.76 ms** | 15.85 ms |
+
+**Recording on, retaining 10,000 entries** (`echo.request-log.enabled=true` vs `--max-request-journal-entries 10000 --disable-request-logging`):
+
+| Scenario | Echo (req/s) | WireMock 3.13.2 (req/s) | Throughput Ratio | Echo P99 | WireMock P99 |
+|---|---:|---:|---:|---:|---:|
+| `fixed-c16` | **6,873** | 771 | **8.91×** | **10.82 ms** | 80.19 ms |
+| `fixed-c64` | **17,736** | 576 | **30.77×** | **40.28 ms** | 305.95 ms |
+| `template-c16` | **13,527** | 615 | **22.00×** | **26.25 ms** | 119.58 ms |
+| `xml16k-c16` | **7,379** | 471 | **15.68×** | **10.90 ms** | 491.93 ms |
+| `forward16k-c16` | **1,688** | 406 | **4.16×** | **22.19 ms** | 274.33 ms |
+| **Post-GC Heap / GC Pause Total** | **142.2 MiB / 1,502 ms** | 259.2 MiB / 2,564 ms | **-45% Heap / -41% GC** | — | — |
+
+- **JMS Forwarding (embedded Artemis, 4 concurrent callers × 250 = 1,000 request-reply forwards)**: enabling opt-in `echo.jms.forward.reuse-reply-queue=true` boosts JMS forward throughput **2.18×** (`138.6 → 302.2 req/s`) and cuts P50 latency by **57%** (`26.37 → 11.34 ms`) with 0 errors.
+- Note: Echo uses an asynchronous SQLite spool with bounded retention and overload shedding, while WireMock uses an in-memory journal; durability and overload policies differ.
+
+### Earlier 106-Rule & 10-Minute Mixed-Load Comparison
+
 This comparison uses [Echo 037d2d7](https://github.com/boloagegit/echo-mock-server/commit/037d2d7d82eed1be3330f3e7979518dbf5290fad) and actual **WireMock 3.13.2 standalone**. Both ran sequentially on Linux with Java 17.0.20.1+1, a shared four-CPU quota, two CPUs assigned to the server and two to the clients/downstream, G1, `-Xms=-Xmx` at **512 or 1024 MiB**, a 128 MiB direct-memory cap and NMT. Echo used its default native HTTP transport, configured with 80 workers; WireMock used 80 container workers plus 80 asynchronous-response threads. Both had HTTP/1.1 keep-alive, up to 64 connections per route and the same metrics agent. JMS, backups and periodic cleanup were disabled for this HTTP comparison. This is one disclosed configuration, not an exhaustive search for either product's best tuning.
 
 **Short capacity samples, recording off.** All 106 stubs stayed installed, including 100 candidate conditions on one path. These are mean req/s from **three fresh JVMs** per product/heap: 20 s initial warmup, then 5 s warmup and 8 s measurement per case, rotating order. Every response was checked and client CPU headroom passed. These are observed capacities at 64 connections, **not absolute maxima or ten-minute sustained peak rates**.
