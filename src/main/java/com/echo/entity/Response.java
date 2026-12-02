@@ -50,12 +50,13 @@ public class Response {
     /** Response description (for identification and search) */
     private String description;
 
-    /** 
-     * Response content
-     * <p>uses Lazy Load to avoid loading large content during list query
+    /**
+     * Response content.
+     * <p>List/summary queries use explicit JPQL projections ({@code findAllSummary},
+     * {@code findMetadataById}, {@code ResponseSummaryQuery}) to avoid loading large bodies,
+     * since Hibernate bytecode enhancement is not enabled for {@code @Basic(fetch = LAZY)}.
      */
     @Column(length = Length.LONG32)
-    @Basic(fetch = FetchType.LAZY)
     private String body;
 
     /** 

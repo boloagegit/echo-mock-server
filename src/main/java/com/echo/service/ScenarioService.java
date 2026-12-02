@@ -94,12 +94,8 @@ public class ScenarioService {
      */
     @Transactional
     public void resetAll() {
-        List<Scenario> all = scenarioRepository.findAll();
-        for (Scenario s : all) {
-            s.setCurrentState(DEFAULT_STATE);
-        }
-        scenarioRepository.saveAll(all);
-        log.info("All {} scenarios reset to '{}'", all.size(), DEFAULT_STATE);
+        int updated = scenarioRepository.resetAllStates(DEFAULT_STATE);
+        log.info("Reset {} scenarios to '{}'", updated, DEFAULT_STATE);
     }
 
     /**
@@ -114,16 +110,18 @@ public class ScenarioService {
      */
     @Transactional
     public int deleteOrphans(Set<String> activeScenarioNames) {
-        List<Scenario> all = scenarioRepository.findAll();
-        List<Scenario> orphans = all.stream()
-                .filter(s -> !activeScenarioNames.contains(s.getScenarioName()))
-                .toList();
-
-        if (!orphans.isEmpty()) {
-            scenarioRepository.deleteAll(orphans);
-            log.info("Deleted {} orphan scenarios: {}", orphans.size(),
-                    orphans.stream().map(Scenario::getScenarioName).collect(Collectors.joining(", ")));
+        int deleted;
+        if (activeScenarioNames == null || activeScenarioNames.isEmpty()) {
+            deleted = (int) scenarioRepository.count();
+            if (deleted > 0) {
+                scenarioRepository.deleteAllInBatch();
+            }
+        } else {
+            deleted = scenarioRepository.deleteOrphansNotIn(activeScenarioNames);
         }
-        return orphans.size();
+        if (deleted > 0) {
+            log.info("Deleted {} orphan scenarios", deleted);
+        }
+        return deleted;
     }
 }

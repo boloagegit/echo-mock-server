@@ -62,10 +62,12 @@ public class RuleEditService {
                 .map(r -> protocolHandlerRegistry.toDto(r, getResponse(r.getResponseId()), includeBody));
     }
 
+    private static final int EXPORT_BATCH_CHUNK_SIZE = 500;
+
     @Transactional(readOnly = true, isolation = Isolation.SERIALIZABLE)
     public Optional<RuleDto> findExportDto(String id) {
         return protocolHandlerRegistry.findById(id)
-                .map(rule -> exportDto(rule, exportConnectionNames()));
+                .map(rule -> exportDto(rule, getResponse(rule.getResponseId()), exportConnectionNames()));
     }
 
     /** All rules and response content are read from one consistent export transaction. */
@@ -81,15 +83,45 @@ public class RuleEditService {
     @Transactional(readOnly = true, isolation = Isolation.SERIALIZABLE)
     public List<RuleDto> findExportDtos(Collection<String> ids) {
         Map<String, String> names = exportConnectionNames();
-        Set<String> wanted = ids == null ? null : new HashSet<>(ids);
-        return protocolHandlerRegistry.findAllRules().stream()
-                .filter(rule -> wanted == null || wanted.contains(rule.getId()))
-                .map(rule -> exportDto(rule, names))
+        List<BaseRule> rules;
+        if (ids == null) {
+            rules = protocolHandlerRegistry.findAllRules();
+        } else {
+            List<String> uniqueIds = ids.stream().filter(Objects::nonNull).distinct().toList();
+            if (uniqueIds.isEmpty()) {
+                return List.of();
+            }
+            rules = new java.util.ArrayList<>(uniqueIds.size());
+            for (int start = 0; start < uniqueIds.size(); start += EXPORT_BATCH_CHUNK_SIZE) {
+                List<String> chunk = uniqueIds.subList(
+                        start, Math.min(start + EXPORT_BATCH_CHUNK_SIZE, uniqueIds.size()));
+                rules.addAll(protocolHandlerRegistry.findAllByIds(chunk));
+            }
+        }
+        Set<Long> responseIds = rules.stream()
+                .map(BaseRule::getResponseId)
+                .filter(Objects::nonNull)
+                .collect(java.util.stream.Collectors.toSet());
+        Map<Long, Response> responsesById = responseService.findAllByIds(responseIds);
+        return rules.stream()
+                .map(rule -> exportDto(
+                        rule,
+                        rule.getResponseId() == null ? null : responsesById.get(rule.getResponseId()),
+                        names))
                 .toList();
     }
 
-    private RuleDto exportDto(BaseRule rule, Map<String, String> names) {
-        Response response = getResponse(rule.getResponseId());
+    /** Batch delete rules across protocols without loading Response entities, notifying caches once. */
+    @Transactional
+    public int deleteRules(List<String> ids) {
+        int deleted = protocolHandlerRegistry.deleteByIds(ids);
+        if (deleted > 0) {
+            allRulesChanged();
+        }
+        return deleted;
+    }
+
+    private RuleDto exportDto(BaseRule rule, Response response, Map<String, String> names) {
         if (rule.getResponseId() != null && response == null) {
             throw new IllegalArgumentException("Cannot export a rule whose response is missing");
         }

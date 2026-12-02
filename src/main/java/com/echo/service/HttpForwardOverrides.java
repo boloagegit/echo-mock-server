@@ -6,6 +6,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
 
 import java.net.URLDecoder;
 import java.net.URLEncoder;
@@ -123,17 +125,35 @@ public final class HttpForwardOverrides {
         }
     }
 
+    private static final Cache<String, Spec> PARSED_SPEC_CACHE = Caffeine.newBuilder()
+            .maximumSize(2_048)
+            .build();
+
+    private static final Spec EMPTY_SPEC = new Spec(null, Map.of(), List.of(), Map.of(), List.of());
+
+    private static Spec parseStoredSpec(String storedOverrides) {
+        try {
+            Spec parsed = parseAndValidate(MAPPER.readTree(storedOverrides));
+            if (parsed == null || parsed.isEmpty()) {
+                return EMPTY_SPEC;
+            }
+            return new Spec(
+                    parsed.path(),
+                    java.util.Collections.unmodifiableMap(new LinkedHashMap<>(parsed.setHeaders())),
+                    List.copyOf(parsed.removeHeaders()),
+                    java.util.Collections.unmodifiableMap(new LinkedHashMap<>(parsed.setQuery())),
+                    List.copyOf(parsed.removeQuery()));
+        } catch (Exception e) {
+            throw new IllegalStateException("Invalid stored forwardOverrides", e);
+        }
+    }
+
     /** Apply stored overrides to an outgoing {@link MockRequest}. */
     public static MockRequest apply(MockRequest request, String storedOverrides) {
         if (request == null || storedOverrides == null || storedOverrides.isBlank()) {
             return request;
         }
-        Spec spec;
-        try {
-            spec = parseAndValidate(MAPPER.readTree(storedOverrides));
-        } catch (Exception e) {
-            throw new IllegalStateException("Invalid stored forwardOverrides", e);
-        }
+        Spec spec = PARSED_SPEC_CACHE.get(storedOverrides, HttpForwardOverrides::parseStoredSpec);
         if (spec == null || spec.isEmpty()) {
             return request;
         }

@@ -87,6 +87,10 @@ public interface ResponseRepository extends JpaRepository<Response, Long> {
     @Query("UPDATE Response r SET r.extendedAt = :extendedAt WHERE r.id IN :ids")
     int extendResponses(@Param("ids") List<Long> ids, @Param("extendedAt") LocalDateTime extendedAt);
 
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("DELETE FROM Response r WHERE r.id IN :ids")
+    int deleteByIds(@Param("ids") Collection<Long> ids);
+
     @Query(
             "SELECT new com.echo.service.VersionedResponseBody(r.incarnation, r.version, r.body) FROM Response r WHERE r.id = :id")
     Optional<com.echo.service.VersionedResponseBody> findVersionedBodyById(@Param("id") Long id);

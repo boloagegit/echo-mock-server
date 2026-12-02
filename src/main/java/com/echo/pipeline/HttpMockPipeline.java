@@ -12,6 +12,8 @@ import com.echo.service.RuleService;
 import com.echo.service.ScenarioService;
 import com.echo.util.CancellableStages;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -314,13 +316,31 @@ public class HttpMockPipeline extends AbstractMockPipeline<HttpRule> {
 
     // ==================== Private Helpers ====================
 
-    @SuppressWarnings("unchecked")
+    private static final Cache<String, Map<String, String>> HTTP_HEADERS_CACHE = Caffeine.newBuilder()
+            .maximumSize(2_048)
+            .build();
+
     private Map<String, String> parseHttpHeaders(String httpHeadersJson) {
         if (httpHeadersJson == null || httpHeadersJson.isBlank()) {
             return Collections.emptyMap();
         }
+        return HTTP_HEADERS_CACHE.get(httpHeadersJson, this::parseHttpHeadersUncached);
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, String> parseHttpHeadersUncached(String httpHeadersJson) {
         try {
-            return OBJECT_MAPPER.readValue(httpHeadersJson, Map.class);
+            Map<String, Object> raw = OBJECT_MAPPER.readValue(httpHeadersJson, Map.class);
+            if (raw == null || raw.isEmpty()) {
+                return Collections.emptyMap();
+            }
+            Map<String, String> result = new java.util.LinkedHashMap<>(raw.size());
+            raw.forEach((k, v) -> {
+                if (k != null && v != null) {
+                    result.put(k, String.valueOf(v));
+                }
+            });
+            return Collections.unmodifiableMap(result);
         } catch (Exception e) {
             log.warn("Failed to parse httpHeaders: {}", e.getMessage());
             return Collections.emptyMap();

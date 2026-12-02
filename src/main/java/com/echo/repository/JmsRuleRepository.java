@@ -27,6 +27,14 @@ public interface JmsRuleRepository extends JpaRepository<JmsRule, String> {
 
     int deleteByResponseId(Long responseId);
 
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("DELETE FROM JmsRule r WHERE r.id IN :ids")
+    int deleteByIds(@Param("ids") java.util.Collection<String> ids);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("DELETE FROM JmsRule r WHERE r.responseId IN :responseIds")
+    int deleteByResponseIds(@Param("responseIds") java.util.Collection<Long> responseIds);
+
     @Modifying
     @Query("DELETE FROM JmsRule r WHERE COALESCE(r.extendedAt, r.createdAt) < :cutoff AND r.isProtected = :notProtected")
     int deleteExpiredRules(@Param("cutoff") LocalDateTime cutoff, @Param("notProtected") boolean notProtected);

@@ -54,6 +54,20 @@ public interface ProtocolHandler {
     void deleteById(String id);
 
     /**
+     * Batch delete rules by IDs and return actual deleted count.
+     */
+    default int deleteByIds(List<String> ids) {
+        int deleted = 0;
+        for (String id : ids) {
+            if (findById(id).isPresent()) {
+                deleteById(id);
+                deleted++;
+            }
+        }
+        return deleted;
+    }
+
+    /**
      * Delete all rules
      */
     int deleteAll();
@@ -92,6 +106,17 @@ public interface ProtocolHandler {
      * Delete rule according to responseId
      */
     int deleteByResponseId(Long responseId);
+
+    /**
+     * Batch delete rules by responseIds and return actual deleted count.
+     */
+    default int deleteByResponseIds(List<Long> responseIds) {
+        int deleted = 0;
+        for (Long responseId : responseIds) {
+            deleted += deleteByResponseId(responseId);
+        }
+        return deleted;
+    }
 
     /**
      * Query rules according to responseId

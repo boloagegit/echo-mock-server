@@ -36,7 +36,7 @@ class HttpTargetConnectionServiceTest {
     @Test
     void firstEnabledConnectionBecomesDefaultAndTlsVerificationDefaultsOff() {
         when(repository.count()).thenReturn(0L);
-        when(repository.findAll()).thenReturn(List.of());
+        when(repository.findByDefaultConnectionTrue()).thenReturn(List.of());
         when(cipher.encrypt(null)).thenReturn(null);
         when(repository.saveAndFlush(any())).thenAnswer(invocation -> {
             HttpTargetConnection entity = invocation.getArgument(0);

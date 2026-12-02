@@ -165,16 +165,8 @@ public class ResponseController {
 
     @DeleteMapping("/responses/batch")
     public ResponseEntity<?> deleteResponses(@RequestBody List<Long> ids) {
-        int deleted = 0, deletedRules = 0;
-        for (Long id : ids) {
-            try {
-                deletedRules += responseService.deleteWithRules(id);
-                deleted++;
-            } catch (Exception e) {
-                log.warn("Failed to delete response {}: {}", id, e.getMessage());
-            }
-        }
-        return ResponseEntity.ok(Map.of("deleted", deleted, "deletedRules", deletedRules));
+        var result = responseService.deleteWithRulesBatch(ids);
+        return ResponseEntity.ok(Map.of("deleted", result.deletedResponses(), "deletedRules", result.deletedRules()));
     }
 
     @DeleteMapping("/responses/all")

@@ -230,10 +230,11 @@ public class HttpTargetConnectionService {
     }
 
     private void clearDefaultConnections() {
-        repository.findAll().stream()
-                .filter(connection -> Boolean.TRUE.equals(connection.getDefaultConnection()))
-                .forEach(connection -> connection.setDefaultConnection(false));
-        repository.flush();
+        List<HttpTargetConnection> defaults = repository.findByDefaultConnectionTrue();
+        if (!defaults.isEmpty()) {
+            defaults.forEach(connection -> connection.setDefaultConnection(false));
+            repository.flush();
+        }
     }
 
     private ResolvedTarget resolve(HttpTargetConnection entity) {

@@ -177,6 +177,14 @@ public class HttpProtocolHandler extends AbstractProtocolHandler {
         repository.deleteById(id);
     }
 
+    @Override
+    public int deleteByIds(List<String> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return 0;
+        }
+        return repository.deleteByIds(ids);
+    }
+
     /**
      * Query HTTP rules (including wildcard fallback)
      */
@@ -251,6 +259,14 @@ public class HttpProtocolHandler extends AbstractProtocolHandler {
     @Override
     public int deleteByResponseId(Long responseId) {
         return repository.deleteByResponseId(responseId);
+    }
+
+    @Override
+    public int deleteByResponseIds(List<Long> responseIds) {
+        if (responseIds == null || responseIds.isEmpty()) {
+            return 0;
+        }
+        return repository.deleteByResponseIds(responseIds);
     }
 
     @Override

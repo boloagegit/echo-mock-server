@@ -231,19 +231,7 @@ public class RuleController {
 
     @DeleteMapping("/rules/batch")
     public ResponseEntity<?> deleteRules(@RequestBody List<String> ids) {
-        int deleted = 0;
-        for (String id : ids) {
-            var rule = ruleEditService.findDto(id);
-            if (rule.isPresent()) {
-                protocolHandlerRegistry.getHandler(rule.get().getProtocol())
-                        .ifPresent(h -> h.deleteById(id));
-                deleted++;
-            }
-        }
-        // If no rules are deleted (such as repeated sending), the rules will not be rebuilt and other nodes will not be notified.
-        if (deleted > 0) {
-            ruleEditService.allRulesChanged();
-        }
+        int deleted = ruleEditService.deleteRules(ids);
         return ResponseEntity.ok(Map.of("deleted", deleted));
     }
 
