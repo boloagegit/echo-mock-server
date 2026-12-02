@@ -25,6 +25,36 @@ const formatXmlForReading = xml => {
   }
   return formatted.trim();
 };
+let _codeMirrorPromise = null;
+const _loadScriptOnce = src => new Promise((resolve, reject) => {
+  const existing = document.querySelector(`script[src="${src}"]`);
+  if (existing) { resolve(); return; }
+  const s = document.createElement('script');
+  s.src = src;
+  s.onload = resolve;
+  s.onerror = reject;
+  document.head.appendChild(s);
+});
+const _loadStyleOnce = href => {
+  if (document.querySelector(`link[href="${href}"]`)) return;
+  const l = document.createElement('link');
+  l.rel = 'stylesheet';
+  l.href = href;
+  document.head.appendChild(l);
+};
+const ensureCodeMirrorLoaded = () => {
+  if (typeof CodeMirror !== 'undefined') return Promise.resolve();
+  if (!_codeMirrorPromise) {
+    _loadStyleOnce('/webjars/codemirror/lib/codemirror.css');
+    _codeMirrorPromise = _loadScriptOnce('/webjars/codemirror/lib/codemirror.js')
+      .then(() => Promise.all([
+        _loadScriptOnce('/webjars/codemirror/mode/javascript/javascript.js'),
+        _loadScriptOnce('/webjars/codemirror/mode/xml/xml.js'),
+      ]))
+      .catch(err => { _codeMirrorPromise = null; throw err; });
+  }
+  return _codeMirrorPromise;
+};
 const UiCodeViewer = {
   inject: ['t'],
   props: {
@@ -83,31 +113,37 @@ const UiCodeViewer = {
   mounted() {
     this.marks = [];
     this.matches = [];
-    this.cm = CodeMirror(this.$refs.host, {
-      value: this.text,
-      mode: this.mode,
-      readOnly: this.readOnly,
-      lineNumbers: true,
-      lineWrapping: this.wrap,
-      viewportMargin: 20,
-    });
-    this.cm.getInputField()?.setAttribute('aria-label', this.label);
-    this.cm.on('change', (cm, change) => {
-      if (change.origin === 'setValue' || this.readOnly) return;
-      this.$emit('update:value', cm.getValue());
-    });
-    // Follows the drawer's width (wide view, window resize): re-measure and refit.
-    this.resizeObserver = new ResizeObserver(() => { this.cm.refresh(); this.fit(); });
-    this.resizeObserver.observe(this.$refs.host);
-    this.afterContentChange();
+    this._unmounted = false;
+    ensureCodeMirrorLoaded().then(() => {
+      if (this._unmounted || !this.$refs.host) return;
+      this.cm = CodeMirror(this.$refs.host, {
+        value: this.text,
+        mode: this.mode,
+        readOnly: this.readOnly,
+        lineNumbers: true,
+        lineWrapping: this.wrap,
+        viewportMargin: 20,
+      });
+      this.cm.getInputField()?.setAttribute('aria-label', this.label);
+      this.cm.on('change', (cm, change) => {
+        if (change.origin === 'setValue' || this.readOnly) return;
+        this.$emit('update:value', cm.getValue());
+      });
+      // Follows the drawer's width (wide view, window resize): re-measure and refit.
+      this.resizeObserver = new ResizeObserver(() => { this.cm?.refresh(); this.fit(); });
+      this.resizeObserver.observe(this.$refs.host);
+      this.afterContentChange();
+    }).catch(() => {});
   },
   beforeUnmount() {
+    this._unmounted = true;
     clearTimeout(this.searchTimer);
     this.resizeObserver?.disconnect();
   },
   methods: {
     fmtSize,
     afterContentChange() {
+      if (!this.cm) return;
       this.lineCount = this.cm.lineCount();
       this.$nextTick(() => { this.fit(); this.search(); });
     },
