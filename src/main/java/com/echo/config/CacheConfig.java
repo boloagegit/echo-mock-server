@@ -78,11 +78,13 @@ public class CacheConfig {
         return cacheManager;
     }
 
-    /** Response body cache - weight-based LRU */
+    /** Response body cache - weight-based LRU with heap-proportional safeguard */
     @Bean
     public Cache<Long, com.echo.service.VersionedResponseBody> responseBodyCache() {
+        long configuredBytes = (long) Math.max(1, bodyCacheMaxSizeMb) * 1024 * 1024;
+        long effectiveMaxBytes = effectiveBodyCacheMaxBytes(configuredBytes, Runtime.getRuntime().maxMemory());
         return Caffeine.newBuilder()
-                .maximumWeight((long) Math.max(1, bodyCacheMaxSizeMb) * 1024 * 1024)
+                .maximumWeight(effectiveMaxBytes)
                 .weigher(
                         (Long id, com.echo.service.VersionedResponseBody value) ->
                                 (int)
@@ -96,13 +98,28 @@ public class CacheConfig {
     }
 
     /**
+     * Bound responseBodyCache to at most 20% of JVM max heap (with a 16 MiB floor so small
+     * containers still cache hot responses, while explicit smaller limits remain respected).
+     */
+    static long effectiveBodyCacheMaxBytes(long configuredBytes, long maxHeapBytes) {
+        if (maxHeapBytes <= 0 || maxHeapBytes == Long.MAX_VALUE) {
+            return configuredBytes;
+        }
+        long heapCap = Math.max(16L * 1024 * 1024, maxHeapBytes / 5);
+        return Math.min(configuredBytes, heapCap);
+    }
+
+    /**
      * Caffeine weights are relative capacity estimates, not exact retained-heap measurements.
-     * Count UTF-16 storage plus conservative String/cache-entry overhead so non-ASCII and
-     * large response bodies cannot consume roughly twice the configured byte budget.
+     * Count UTF-16 storage plus conservative String/cache-entry overhead (and cached UTF-8 bytes
+     * for responses eligible for single-pass encoding) so large response bodies stay within budget.
      */
     static int estimateBodyWeight(String body) {
         if (body == null) return 1;
-        long estimatedBytes = 96L + (long) body.length() * Character.BYTES;
+        long utf16Bytes = (long) body.length() * Character.BYTES;
+        long cachedUtf8Bytes = body.length() <= com.echo.service.VersionedResponseBody.MAX_CACHED_UTF8_CHARS
+                ? body.length() : 0L;
+        long estimatedBytes = 96L + utf16Bytes + cachedUtf8Bytes;
         return (int) Math.min(Integer.MAX_VALUE, Math.max(1L, estimatedBytes));
     }
 

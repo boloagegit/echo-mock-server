@@ -34,7 +34,8 @@ final class HttpRuleSnapshot {
     /** Distinct original method strings present in rules, usually only a few. */
     private final List<String> methods;
     private final Comparator<HttpRule> order;
-    private final Map<Key, Candidates> candidates = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, ConcurrentHashMap<String, Candidates>> candidatesByHost =
+            new ConcurrentHashMap<>();
 
     /**
      * @param rules      Enabled rules with valid Responses, ordered by id as in the original query.
@@ -101,8 +102,17 @@ final class HttpRuleSnapshot {
 
     private Candidates candidateSet(String host, String method) {
         String hostKey = host != null && hosts.contains(host) ? host : UNLISTED;
-        return candidates.computeIfAbsent(new Key(hostKey, methodKey(method)),
-                key -> new Candidates(compute(host, method)));
+        String mKey = methodKey(method);
+        ConcurrentHashMap<String, Candidates> byMethod = candidatesByHost.get(hostKey);
+        if (byMethod != null) {
+            Candidates cached = byMethod.get(mKey);
+            if (cached != null) {
+                return cached;
+            }
+        }
+        ConcurrentHashMap<String, Candidates> methodMap = candidatesByHost.computeIfAbsent(
+                hostKey, ignored -> new ConcurrentHashMap<>());
+        return methodMap.computeIfAbsent(mKey, ignored -> new Candidates(compute(host, method)));
     }
 
     int ruleCount() {
@@ -116,7 +126,11 @@ final class HttpRuleSnapshot {
 
     /** Number of computed candidate sets, exposed for tests proving arbitrary inputs cannot grow it without bound. */
     int candidateSetCount() {
-        return candidates.size();
+        int total = 0;
+        for (ConcurrentHashMap<String, Candidates> byMethod : candidatesByHost.values()) {
+            total += byMethod.size();
+        }
+        return total;
     }
 
     private RuleCandidates<HttpRule> compute(String host, String method) {
@@ -161,9 +175,6 @@ final class HttpRuleSnapshot {
             return several.toString();
         }
         return single != null ? single : UNLISTED;
-    }
-
-    private record Key(String host, String method) {
     }
 
     /** A sorted set of candidate rules and its path index; it does not change after creation. */

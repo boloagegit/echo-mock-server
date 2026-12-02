@@ -42,15 +42,11 @@ public class HttpRuleService {
     @org.springframework.beans.factory.annotation.Autowired
     private ResponseSnapshotReads responseSnapshotReads;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private RuleSnapshots ruleSnapshots;
+
     private final Optional<CacheInvalidationService> cacheInvalidationService;
     private final ApplicationContext applicationContext;
-
-    private HttpRuleService proxy() {
-        if (applicationContext == null) {
-            return this;
-        }
-        return applicationContext.getBean(HttpRuleService.class);
-    }
 
     @Cacheable(cacheNames = CacheConfig.HTTP_RULES_CACHE,
                key = "'http:' + #host + ':' + #path + ':' + #method")
@@ -70,16 +66,19 @@ public class HttpRuleService {
      * Dynamic URL (such as /users/1, /users/2) no longer occupy one Caffeine entry each.
      */
     public List<HttpRule> findPreparedHttpRules(String host, String path, String method) {
-        // The unit test/tool that directly constructs service does not have Spring proxy, and the original query path is maintained.
+        // The unit test/tool that directly constructs service does not have Spring context, and the original query path is maintained.
+        if (ruleSnapshots != null) {
+            return ruleSnapshots.http().candidates(host, method, path);
+        }
         if (applicationContext == null) {
             return prepareHttpRules(httpHandler.findWithFallback(host, path, method));
         }
-        return proxy().httpRuleSnapshot().candidates(host, method, path);
+        return httpRuleSnapshot().candidates(host, method, path);
     }
 
     /** Candidate rules for host + method (sorted, not filtered by path), taken from the current rule snapshot. */
     public List<HttpRule> findPreparedHttpRuleSet(String host, String method) {
-        return proxy().httpRuleSnapshot().candidates(host, method);
+        return httpRuleSnapshot().candidates(host, method);
     }
 
     /**
@@ -87,8 +86,13 @@ public class HttpRuleService {
      * Request to continue using old snapshot during rebuild. There is no unit test for Spring context built directly.
      */
     public HttpRuleSnapshot httpRuleSnapshot() {
-        RuleSnapshots snapshots = applicationContext == null ? null
-                : applicationContext.getBeanProvider(RuleSnapshots.class).getIfAvailable();
+        RuleSnapshots snapshots = ruleSnapshots;
+        if (snapshots == null && applicationContext != null) {
+            snapshots = applicationContext.getBeanProvider(RuleSnapshots.class).getIfAvailable();
+            if (snapshots != null) {
+                ruleSnapshots = snapshots;
+            }
+        }
         return snapshots != null ? snapshots.http() : buildHttpRuleSnapshot();
     }
 

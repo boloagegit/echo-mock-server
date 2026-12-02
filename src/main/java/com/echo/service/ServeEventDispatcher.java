@@ -55,6 +55,14 @@ public final class ServeEventDispatcher {
         }
     }
 
+    public boolean hasActiveListeners() {
+        if (primary != null && !primary.inactive()) return true;
+        for (ServeEventListener listener : others) {
+            if (!listener.inactive()) return true;
+        }
+        return false;
+    }
+
     public boolean requiresFullResponseBody() {
         if (primary != null && primary.requiresFullResponseBody()) return true;
         for (ServeEventListener listener : others) {

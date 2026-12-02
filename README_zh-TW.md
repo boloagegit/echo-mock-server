@@ -126,6 +126,38 @@ curl http://localhost:8080/mock/users/1 -H 'X-Original-Host: api.example.com'
 
 ## 效能
 
+### 最新熱路徑與記憶體優化 vs WireMock 3.13.2
+
+在全部 5 個 HTTP 情境中，Echo 在吞吐量（**紀錄關閉快 1.6×～6.8×；紀錄開啟快 4.2×～30.8×**）與 P99 尾端延遲（**快 1.2×～45×**）均全面領先 **WireMock 3.13.2 standalone**；開啟紀錄時 Full GC 後 Heap 更省 **45%**、GC 總暫停少 **41%**。
+
+同一台 Linux 主機、`-Xms1g -Xmx1g -XX:+UseG1GC`、HTTP/1.1 loopback、`wrk -t4 --latency`（每情境暖機 5 秒、量測 10 秒），全程 0 server error。
+
+**請求紀錄關閉**（`echo.request-log.enabled=false` vs `--no-request-journal --disable-request-logging`）：
+
+| 情境 | Echo (req/s) | WireMock 3.13.2 (req/s) | 吞吐比 | Echo P99 | WireMock P99 |
+|---|---:|---:|---:|---:|---:|
+| `fixed-c16`（JSON + 自訂標頭） | **17,827** | 3,608 | **4.94×** | **4.51 ms** | 27.61 ms |
+| `fixed-c64`（JSON + 自訂標頭） | **31,485** | 7,065 | **4.46×** | **8.16 ms** | 40.63 ms |
+| `template-c16`（Handlebars 模板） | **23,806** | 3,515 | **6.77×** | **2.59 ms** | 23.77 ms |
+| `xml16k-c16`（16 KiB XML + XPath） | **13,678** | 2,370 | **5.77×** | **4.49 ms** | 28.05 ms |
+| `forward16k-c16`（16 KiB HTTP 轉發） | **2,858** | 1,812 | **1.58×** | **12.76 ms** | 15.85 ms |
+
+**請求紀錄開啟、保留 10,000 筆**（`echo.request-log.enabled=true` vs `--max-request-journal-entries 10000 --disable-request-logging`）：
+
+| 情境 | Echo (req/s) | WireMock 3.13.2 (req/s) | 吞吐比 | Echo P99 | WireMock P99 |
+|---|---:|---:|---:|---:|---:|
+| `fixed-c16` | **6,873** | 771 | **8.91×** | **10.82 ms** | 80.19 ms |
+| `fixed-c64` | **17,736** | 576 | **30.77×** | **40.28 ms** | 305.95 ms |
+| `template-c16` | **13,527** | 615 | **22.00×** | **26.25 ms** | 119.58 ms |
+| `xml16k-c16` | **7,379** | 471 | **15.68×** | **10.90 ms** | 491.93 ms |
+| `forward16k-c16` | **1,688** | 406 | **4.16×** | **22.19 ms** | 274.33 ms |
+| **Full GC 後 Heap / GC 總暫停** | **142.2 MiB / 1,502 ms** | 259.2 MiB / 2,564 ms | **Heap -45% / GC -41%** | — | — |
+
+- **JMS 轉發加速（嵌入式 Artemis，4 併發 × 250 = 1,000 筆 Request-Reply）**：啟用選用選項 `echo.jms.forward.reuse-reply-queue=true` 後，JMS 轉發吞吐提升 **2.18×**（`138.6 → 302.2 req/s`），P50 延遲下降 **57%**（`26.37 → 11.34 ms`），全程 0 錯誤。
+- 註：Echo 採非同步 SQLite spool 搭配保留上限與過載丟棄策略，WireMock 採記憶體 journal，兩者持久性與過載模型不同。
+
+### 先前 106 條規則與十分鐘混合負載比較
+
 以下比較使用 [Echo 037d2d7](https://github.com/boloagegit/echo-mock-server/commit/037d2d7d82eed1be3330f3e7979518dbf5290fad) 與真正的 **WireMock 3.13.2 standalone**。兩邊在同一 Linux 環境依序執行：Java 17.0.20.1+1、共用四核心 CPU 配額，伺服器固定兩核心、壓測端與下游固定另兩核心，G1、`-Xms=-Xmx` 為 **512／1024 MiB**、direct memory 上限 128 MiB、NMT。Echo 使用預設原生 HTTP 入口，worker 上限設為 80；WireMock 使用 80 container workers 加 80 非同步回應執行緒。HTTP/1.1 keep-alive、每路徑最多 64 連線、監測 agent 均相同；HTTP 比較關閉 JMS、備份與定期清理。這是公開設定下的比較，沒有窮舉兩個產品的最佳調校。
 
 **短時間吞吐，關閉紀錄。** 全程載入相同的 106 條規則，其中同一路徑有 100 條候選條件。下表為每產品／heap **三個全新 JVM** 的平均每秒筆數；先預熱 20 秒，各情境再預熱 5 秒、量測 8 秒，輪替順序。逐筆核對回應，壓測端 CPU 均有餘裕。這是 64 連線下的觀測容量，**不是絕對最高承載，也不是十分鐘持續峰值**。

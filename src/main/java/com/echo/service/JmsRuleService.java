@@ -43,16 +43,12 @@ public class JmsRuleService {
     @org.springframework.beans.factory.annotation.Autowired
     private ResponseSnapshotReads responseSnapshotReads;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private RuleSnapshots ruleSnapshots;
+
     private final Optional<CacheInvalidationService> cacheInvalidationService;
     private final Optional<JmsProperties> jmsProperties;
     private final ApplicationContext applicationContext;
-
-    private JmsRuleService proxy() {
-        if (applicationContext == null) {
-            return this;
-        }
-        return applicationContext.getBean(JmsRuleService.class);
-    }
 
     private boolean isJmsEnabled() {
         return jmsHandler.isPresent();
@@ -85,7 +81,7 @@ public class JmsRuleService {
         if (!isJmsEnabled()) {
             return Collections.emptyList();
         }
-        return proxy().jmsQueueSnapshot(queueName).rules();
+        return jmsQueueSnapshot(queueName).rules();
     }
 
     /** Get endpoint-bucketed candidates from the current snapshot, preserving the result of evaluating condition strings individually. */
@@ -93,7 +89,7 @@ public class JmsRuleService {
         if (!isJmsEnabled()) {
             return Collections.emptyList();
         }
-        return proxy().jmsQueueSnapshot(queueName).bucket(endpointValue);
+        return jmsQueueSnapshot(queueName).bucket(endpointValue);
     }
 
     /**
@@ -101,8 +97,13 @@ public class JmsRuleService {
      * rebuild in the background when rule or Response changes invalidate {@code jmsRules}; messages keep using the old snapshot during rebuild.
      */
     public JmsQueueSnapshot jmsQueueSnapshot(String queueName) {
-        RuleSnapshots snapshots = applicationContext == null ? null
-                : applicationContext.getBeanProvider(RuleSnapshots.class).getIfAvailable();
+        RuleSnapshots snapshots = ruleSnapshots;
+        if (snapshots == null && applicationContext != null) {
+            snapshots = applicationContext.getBeanProvider(RuleSnapshots.class).getIfAvailable();
+            if (snapshots != null) {
+                ruleSnapshots = snapshots;
+            }
+        }
         return snapshots != null ? snapshots.jms(queueName) : buildJmsQueueSnapshot(queueName);
     }
 
@@ -176,8 +177,8 @@ public class JmsRuleService {
                                                                    String endpointValue,
                                                                    ConditionMatcher.PreparedBody preparedBody) {
         List<JmsRule> rules = (endpointValue != null && !endpointValue.isBlank())
-                ? proxy().findBucketedJmsRules(queueName, endpointValue)
-                : proxy().findPreparedJmsRules(queueName);
+                ? findBucketedJmsRules(queueName, endpointValue)
+                : findPreparedJmsRules(queueName);
 
         return matchJmsRules(rules, body, preparedBody);
     }

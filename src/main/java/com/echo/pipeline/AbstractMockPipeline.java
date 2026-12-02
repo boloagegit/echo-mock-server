@@ -64,12 +64,22 @@ public abstract class AbstractMockPipeline<T extends BaseRule> {
             ConditionMatcher.PreparedBody preparedBody,
             MatchResult<R> match,
             String rawBody,
-            boolean bodyCaptured) {
+            boolean bodyCaptured,
+            com.echo.service.VersionedResponseBody cachedBody) {
         public StableSelection {
             // Keep snapshot-owned handles; only caller-supplied collections need a copy.
             if (candidates != null && !(candidates instanceof com.echo.service.RuleCandidates<?>)) {
                 candidates = List.copyOf(candidates);
             }
+        }
+
+        public StableSelection(
+                List<R> candidates,
+                ConditionMatcher.PreparedBody preparedBody,
+                MatchResult<R> match,
+                String rawBody,
+                boolean bodyCaptured) {
+            this(candidates, preparedBody, match, rawBody, bodyCaptured, null);
         }
     }
 
@@ -108,21 +118,38 @@ public abstract class AbstractMockPipeline<T extends BaseRule> {
         MatchResult<T> match =
                 matchRule(candidates, prepared, request.getQueryString(), request.getHeaders());
         String body = null;
+        com.echo.service.VersionedResponseBody cachedBody = null;
         boolean captured = match.isMatched() && readsBody.test(match.getMatchedRule());
         if (captured) {
             T rule = match.getMatchedRule();
             request.getWorkContext().checkActive();
-            if (rule.getResponseId() == null) body = "";
-            else if (authoritative)
+            if (rule.getResponseId() == null) {
+                body = "";
+            } else if (authoritative) {
                 body = ruleService.findUncachedResponseBodyById(rule.getResponseId());
-            else if (match.getResponseRevision() != null)
-                body =
-                        ruleService.findResponseBodyById(
+            } else if (match.getResponseRevision() != null) {
+                com.echo.service.VersionedResponseBody v =
+                        ruleService.findVersionedResponseBodyById(
                                 rule.getResponseId(), match.getResponseRevision());
-            else body = ruleService.findResponseBodyById(rule.getResponseId()).orElse("");
+                if (v != null) {
+                    cachedBody = v;
+                    body = v.body() == null ? "" : v.body();
+                } else {
+                    body = ruleService.findResponseBodyById(
+                            rule.getResponseId(), match.getResponseRevision());
+                }
+            } else {
+                var opt = ruleService.findVersionedResponseBodyById(rule.getResponseId());
+                if (opt != null && opt.isPresent()) {
+                    cachedBody = opt.get();
+                    body = cachedBody.body() == null ? "" : cachedBody.body();
+                } else {
+                    body = ruleService.findResponseBodyById(rule.getResponseId()).orElse("");
+                }
+            }
         }
         request.getWorkContext().checkActive();
-        return new StableSelection<>(candidates, prepared, match, body, captured);
+        return new StableSelection<>(candidates, prepared, match, body, captured, cachedBody);
     }
 
     /** HTTP/JMS implementations bypass published caches inside an authoritative transaction. */
@@ -191,8 +218,10 @@ public abstract class AbstractMockPipeline<T extends BaseRule> {
             MatchResult<T> matchResult = selection.match();
             int matchTimeMs = (int) (System.currentTimeMillis() - matchStart);
 
-            String matchChainJson = MatchDescriptionBuilder.toMatchChainJson(
-                    matchResult.getMatchChain(), matchResult.isMatched());
+            boolean hasActiveListeners = serveEvents.hasActiveListeners();
+            String matchChainJson = hasActiveListeners
+                    ? MatchDescriptionBuilder.toMatchChainJson(matchResult.getMatchChain(), matchResult.isMatched())
+                    : null;
 
             CompletionStage<MockResponse> responseStage = null;
             MockResponse immediateResponse = null;
@@ -206,9 +235,11 @@ public abstract class AbstractMockPipeline<T extends BaseRule> {
             if (matchResult.isMatched()) {
                 T rule = matchResult.getMatchedRule();
                 Responder<T> responder = responderFor(rule, request);
-                request.getTrace().event("ROUTE", "ruleId", rule.getId(), "ruleVersion", rule.getVersion(),
-                        "responseId", rule.getResponseId(), "mode", responder.mode(),
-                        "endpoint", request.getEndpointValue() != null ? request.getEndpointValue() : request.getPath());
+                if (request.getTrace().enabled()) {
+                    request.getTrace().event("ROUTE", "ruleId", rule.getId(), "ruleVersion", rule.getVersion(),
+                            "responseId", rule.getResponseId(), "mode", responder.mode(),
+                            "endpoint", request.getEndpointValue() != null ? request.getEndpointValue() : request.getPath());
+                }
                 ruleId = rule.getId();
                 delayMs = calculateDelay(
                     rule.getDelayMs() != null ? rule.getDelayMs() : 0,
@@ -232,6 +263,14 @@ public abstract class AbstractMockPipeline<T extends BaseRule> {
                                 : responder.respond(rule, request);
                 if (plan instanceof ResponsePlan.Content content) {
                     immediateResponse = content.response();
+                    if (selection.cachedBody() != null
+                            && immediateResponse.getCachedBody() == null
+                            && immediateResponse.getUtf8Body() == null
+                            && !selection.cachedBody().hasTemplate()) {
+                        immediateResponse = immediateResponse.toBuilder()
+                                .cachedBody(selection.cachedBody())
+                                .build();
+                    }
                 } else if (plan instanceof ResponsePlan.Fault fault) {
                     immediateResponse = fault.response();
                     faultTypeName = fault.type().name();
@@ -243,8 +282,10 @@ public abstract class AbstractMockPipeline<T extends BaseRule> {
                 delayMs = 0;
                 // 5. No match: determine whether to forward
                 var forwarding = forwardingAction(request);
-                request.getTrace().event("ROUTE", "ruleId", null, "mode", forwarding != null ? "FORWARD" : "UNMATCHED",
-                        "endpoint", request.getEndpointValue() != null ? request.getEndpointValue() : request.getPath());
+                if (request.getTrace().enabled()) {
+                    request.getTrace().event("ROUTE", "ruleId", null, "mode", forwarding != null ? "FORWARD" : "UNMATCHED",
+                            "endpoint", request.getEndpointValue() != null ? request.getEndpointValue() : request.getPath());
+                }
                 if (forwarding != null) {
                     request.getWorkContext().checkActive();
                     responseStage = forwarding.get();
@@ -267,7 +308,7 @@ public abstract class AbstractMockPipeline<T extends BaseRule> {
                         matchResult, matchTimeMs, matchChainJson,
                         finalRuleId, finalDelayMs, immediateResponse,
                         finalFaultTypeName, finalScenarioName,
-                        finalScenarioFromState, finalScenarioNewState));
+                        finalScenarioFromState, finalScenarioNewState, hasActiveListeners));
             }
             return CancellableStages.handle(responseStage, (response, error) -> {
                 try (var work = request.getWorkContext().begin()) {
@@ -279,7 +320,7 @@ public abstract class AbstractMockPipeline<T extends BaseRule> {
                                 matchResult, matchTimeMs, matchChainJson,
                                 finalRuleId, finalDelayMs, response,
                                 finalFaultTypeName, finalScenarioName,
-                                finalScenarioFromState, finalScenarioNewState);
+                                finalScenarioFromState, finalScenarioNewState, hasActiveListeners);
                     } catch (Exception e) {
                         return pipelineError(request, startTime, e);
                     }
@@ -306,37 +347,40 @@ public abstract class AbstractMockPipeline<T extends BaseRule> {
                                           String faultType,
                                           String scenarioName,
                                           String scenarioFromState,
-                                          String scenarioToState) {
+                                          String scenarioToState,
+                                          boolean hasActiveListeners) {
         request.getWorkContext().checkActive();
         int responseTimeMs = (int) (System.currentTimeMillis() - startTime);
-        Integer proxyStatus = response.isForwarded() && response.getProxyError() == null
-                ? response.getStatus() : null;
-        String logTargetHost = (matchResult.isMatched() || response.isForwarded())
-                ? request.getTargetHost() : null;
+        if (hasActiveListeners) {
+            Integer proxyStatus = response.isForwarded() && response.getProxyError() == null
+                    ? response.getStatus() : null;
+            String logTargetHost = (matchResult.isMatched() || response.isForwarded())
+                    ? request.getTargetHost() : null;
 
-        Integer loggedResponseStatus = "CONNECTION_RESET".equals(faultType)
-                ? null : response.getStatus();
-        publish(ServeEvent.builder()
-                .ruleId(ruleId).protocol(request.getProtocol())
-                .method(request.getMethod()).endpoint(request.getPath())
-                .matched(matchResult.isMatched()).responseTimeMs(responseTimeMs)
-                .clientIp(request.getClientIp()).matchChain(matchChainJson).targetHost(logTargetHost)
-                .forwarded(response.isForwarded()).forwardTarget(response.getForwardTarget())
-                .proxyStatus(proxyStatus).proxyError(response.getProxyError())
-                .responseStatus(loggedResponseStatus).matchTimeMs(matchTimeMs)
-                .requestBody(request.getBody())
-                .responseBody(response.getUtf8Body() == null ? response.getBody() : null)
-                .utf8ResponseBody(response.getUtf8Body())
-                .candidates(candidates).preparedBody(preparedBody)
-                .queryString(request.getQueryString()).headers(request.getHeaders())
-                .faultType(faultType).scenarioName(scenarioName)
-                .scenarioFromState(scenarioFromState).scenarioToState(scenarioToState)
-                .candidateCount(candidates != null ? candidates.size() : null)
-                .matchedByFallback(matchResult.isMatched() ? matchResult.isByFallback() : null)
-                .delayMs(matchResult.isMatched() ? (int) Math.min(delayMs, Integer.MAX_VALUE) : null)
-                .scenarioSkipped(MatchDescriptionBuilder.toScenarioSkippedJson(matchResult.getMatchChain()))
-                .diagnosticId(request.getTrace().id())
-                .build());
+            Integer loggedResponseStatus = "CONNECTION_RESET".equals(faultType)
+                    ? null : response.getStatus();
+            publish(ServeEvent.builder()
+                    .ruleId(ruleId).protocol(request.getProtocol())
+                    .method(request.getMethod()).endpoint(request.getPath())
+                    .matched(matchResult.isMatched()).responseTimeMs(responseTimeMs)
+                    .clientIp(request.getClientIp()).matchChain(matchChainJson).targetHost(logTargetHost)
+                    .forwarded(response.isForwarded()).forwardTarget(response.getForwardTarget())
+                    .proxyStatus(proxyStatus).proxyError(response.getProxyError())
+                    .responseStatus(loggedResponseStatus).matchTimeMs(matchTimeMs)
+                    .requestBody(request.getBody())
+                    .responseBody(response.getUtf8Body() == null ? response.getBody() : null)
+                    .utf8ResponseBody(response.getUtf8Body())
+                    .candidates(candidates).preparedBody(preparedBody)
+                    .queryString(request.getQueryString()).headers(request.getHeaders())
+                    .faultType(faultType).scenarioName(scenarioName)
+                    .scenarioFromState(scenarioFromState).scenarioToState(scenarioToState)
+                    .candidateCount(candidates != null ? candidates.size() : null)
+                    .matchedByFallback(matchResult.isMatched() ? matchResult.isByFallback() : null)
+                    .delayMs(matchResult.isMatched() ? (int) Math.min(delayMs, Integer.MAX_VALUE) : null)
+                    .scenarioSkipped(MatchDescriptionBuilder.toScenarioSkippedJson(matchResult.getMatchChain()))
+                    .diagnosticId(request.getTrace().id())
+                    .build());
+        }
 
         return PipelineResult.builder()
                 .response(response)
@@ -345,6 +389,9 @@ public abstract class AbstractMockPipeline<T extends BaseRule> {
                 .matchTimeMs(matchTimeMs)
                 .responseTimeMs(responseTimeMs)
                 .matchChainJson(matchChainJson)
+                .matchChainJsonSupplier(matchChainJson != null ? null
+                        : () -> MatchDescriptionBuilder.toMatchChainJson(
+                                matchResult.getMatchChain(), matchResult.isMatched()))
                 .delayMs(delayMs)
                 .faultType(faultType)
                 .scenarioName(scenarioName)

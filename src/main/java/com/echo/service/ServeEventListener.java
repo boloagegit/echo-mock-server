@@ -21,4 +21,9 @@ public interface ServeEventListener {
     default boolean critical() {
         return false;
     }
+
+    /** Return true when this listener is disabled and does not need ServeEvent construction. */
+    default boolean inactive() {
+        return false;
+    }
 }
