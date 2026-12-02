@@ -65,6 +65,10 @@ public class RuleService {
         return currentBody(id).map(VersionedResponseBody::body);
     }
 
+    public Optional<VersionedResponseBody> findVersionedResponseBodyById(Long id) {
+        return currentBody(id);
+    }
+
     private Optional<VersionedResponseBody> currentBody(Long id) {
         if (id == null) return Optional.empty();
         VersionedResponseBody cached = responseBodyCache.getIfPresent(id);
@@ -82,10 +86,16 @@ public class RuleService {
 
     /** A null legacy incarnation deliberately takes the authoritative read path. */
     public String findResponseBodyById(Long id, ResponseRevision expected) {
-        if (id == null) return "";
+        VersionedResponseBody value = findVersionedResponseBodyById(id, expected);
+        return value == null || value.body() == null ? "" : value.body();
+    }
+
+    /** A null legacy incarnation deliberately takes the authoritative read path. */
+    public VersionedResponseBody findVersionedResponseBodyById(Long id, ResponseRevision expected) {
+        if (id == null) return null;
         var value = currentBody(id);
         if (value.isEmpty() || !value.get().matches(expected)) throw new ResponseRevisionChanged();
-        return value.get().body() == null ? "" : value.get().body();
+        return value.get();
     }
 
     /** Called only inside the authoritative transaction; never consult or populate a global body cache. */

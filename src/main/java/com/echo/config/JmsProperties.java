@@ -91,6 +91,13 @@ public class JmsProperties {
         /** Opt-in failure policy; false preserves provider connection/retry/failover settings. */
         @Setter
         private boolean boundedWaitsEnabled = false;
+        /**
+         * Opt-in request-reply channel pooling (reuses Session + TemporaryQueue + Producer + Consumer
+         * across happy-path forwards; timeouts/errors still delete and discard the TemporaryQueue).
+         * Default false preserves zero idle temporary queues on the broker between forwards.
+         */
+        @Setter
+        private boolean reuseReplyQueue = false;
 
         public void setSessionCacheSize(int value) {
             if (value < 0 || value > 256) throw new IllegalArgumentException("JMS session-cache-size must be 0..256");

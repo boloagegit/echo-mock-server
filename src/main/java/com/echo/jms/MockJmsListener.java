@@ -70,9 +70,11 @@ public class MockJmsListener {
         if (metrics != null) metrics.listenerStarted();
         try (ReservedPipelineResult processing = processMessage(message, trace)) {
             PipelineResult result = processing.result();
-            trace.event("PROCESSING_READY", "matched", result.isMatched(), "ruleId", result.getRuleId(),
-                    "forwarded", result.getResponse() != null && result.getResponse().isForwarded(),
-                    "fault", result.getFaultType(), "delayMs", result.getDelayMs());
+            if (trace.enabled()) {
+                trace.event("PROCESSING_READY", "matched", result.isMatched(), "ruleId", result.getRuleId(),
+                        "forwarded", result.getResponse() != null && result.getResponse().isForwarded(),
+                        "fault", result.getFaultType(), "delayMs", result.getDelayMs());
+            }
 
             // Apply JMS delays synchronously.
             if (result.getDelayMs() > 0) {

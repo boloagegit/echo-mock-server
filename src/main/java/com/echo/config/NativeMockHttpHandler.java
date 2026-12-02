@@ -92,7 +92,7 @@ final class NativeMockHttpHandler implements HttpHandler {
         }
         Charset charset = StandardCharsets.UTF_8;
         String contentType = exchange.getRequestHeaders().getFirst(Headers.CONTENT_TYPE);
-        if (contentType != null) {
+        if (contentType != null && !isCommonUtf8ContentType(contentType)) {
             try {
                 MediaType type = MediaType.parseMediaType(contentType);
                 if (type.getType().equalsIgnoreCase("multipart")
@@ -198,16 +198,41 @@ final class NativeMockHttpHandler implements HttpHandler {
         }
         var accept = exchange.getRequestHeaders().get(Headers.ACCEPT);
         if (accept != null) {
-            try {
-                for (String value : accept) {
-                    for (MediaType type : MediaType.parseMediaTypes(value)) {
-                        if (type.getType().equalsIgnoreCase("text") && type.getSubtype().equalsIgnoreCase("event-stream")
-                                && type.getQualityValue() > 0) return false;
-                    }
+            for (String value : accept) {
+                if (containsIgnoreCase(value, "event-stream")) {
+                    try {
+                        for (MediaType type : MediaType.parseMediaTypes(value)) {
+                            if (type.getType().equalsIgnoreCase("text") && type.getSubtype().equalsIgnoreCase("event-stream")
+                                    && type.getQualityValue() > 0) return false;
+                        }
+                    } catch (IllegalArgumentException invalid) { return false; }
                 }
-            } catch (IllegalArgumentException invalid) { return false; }
+            }
         }
         return true;
+    }
+
+    private static boolean isCommonUtf8ContentType(String ct) {
+        return "application/json".equalsIgnoreCase(ct)
+                || "application/json; charset=utf-8".equalsIgnoreCase(ct)
+                || "application/json;charset=utf-8".equalsIgnoreCase(ct)
+                || "application/xml".equalsIgnoreCase(ct)
+                || "application/xml; charset=utf-8".equalsIgnoreCase(ct)
+                || "application/xml;charset=utf-8".equalsIgnoreCase(ct)
+                || "text/plain".equalsIgnoreCase(ct)
+                || "text/plain; charset=utf-8".equalsIgnoreCase(ct)
+                || "text/plain;charset=utf-8".equalsIgnoreCase(ct);
+    }
+
+    private static boolean containsIgnoreCase(String haystack, String needle) {
+        int len = needle.length();
+        int max = haystack.length() - len;
+        for (int i = 0; i <= max; i++) {
+            if (haystack.regionMatches(true, i, needle, 0, len)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void dispatch(HttpServerExchange exchange, Runnable work, NativeHttpDeadline deadline) {
@@ -225,9 +250,10 @@ final class NativeMockHttpHandler implements HttpHandler {
         // Work.run has just checked the same transport; the pipeline checks again
         // before its first stage, after this bounded request-metadata extraction.
         Trace trace = services.obtain().diagnostics().begin("HTTP");
-        var headers = new HashMap<String, String>();
-        exchange.getRequestHeaders().forEach(h -> headers.put(h.getHeaderName().toString(), h.getFirst()));
-        String host = exchange.getRequestHeaders().getFirst("X-Original-Host");
+        var reqHeaders = exchange.getRequestHeaders();
+        var headers = new HashMap<String, String>(Math.max(8, reqHeaders.size() * 2));
+        reqHeaders.forEach(h -> headers.put(h.getHeaderName().toString(), h.getFirst()));
+        String host = reqHeaders.getFirst("X-Original-Host");
         var request = MockRequest.builder().protocol(Protocol.HTTP)
                 .method(exchange.getRequestMethod().toString()).path(exchange.getRequestURI().substring(5))
                 .queryString(exchange.getQueryString().isEmpty() ? null : exchange.getQueryString())
@@ -236,7 +262,9 @@ final class NativeMockHttpHandler implements HttpHandler {
                 .responseBodyMemory(exchange.getAttachment(LEASE))
                 .acceptsUtf8ForwardBody(segmentedForwarding)
                 .workContext(exchange.getAttachment(LEASE)).build();
-        trace.event("RECEIVED", "method", request.getMethod(), "path", request.getPath());
+        if (trace.enabled()) {
+            trace.event("RECEIVED", "method", request.getMethod(), "path", request.getPath());
+        }
         CompletableFuture<PipelineResult> future = services.obtain().pipeline().executeAsync(request).toCompletableFuture();
         exchange.getAttachment(LEASE).onClose(() -> {
             if (!future.isDone()) future.cancel(true);
@@ -314,10 +342,19 @@ final class NativeMockHttpHandler implements HttpHandler {
             exchange.endExchange();
             return;
         }
-        trace.event("HTTP_RESULT_READY", "status", result.getResponse().getStatus());
+        if (trace.enabled()) {
+            trace.event("HTTP_RESULT_READY", "status", result.getResponse().getStatus());
+        }
         trace.end("RESULT_READY_NOT_DELIVERY_CONFIRMATION");
         try { write(exchange, result.getResponse(), encoded); }
         catch (RuntimeException error) { fail(exchange, 500, "Pipeline error"); }
+    }
+
+    private static final com.github.benmanes.caffeine.cache.Cache<String, HttpString> HTTP_STRING_CACHE =
+            com.github.benmanes.caffeine.cache.Caffeine.newBuilder().maximumSize(1_024).build();
+
+    private static HttpString cachedHttpString(String name) {
+        return HTTP_STRING_CACHE.get(name, HttpString::new);
     }
 
     private void write(HttpServerExchange exchange, MockResponse response) {
@@ -392,8 +429,9 @@ final class NativeMockHttpHandler implements HttpHandler {
         exchange.setStatusCode(response.getStatus());
         exchange.getResponseHeaders().put(Headers.CONTENT_TYPE, encoded.contentType());
         // Match the current MVC adapter's default Content-Type followed by additional rule headers.
-        if (response.getHeaders() != null) {
-            response.getHeaders().forEach((name, val) -> exchange.getResponseHeaders().add(new HttpString(name), val));
+        if (response.getHeaders() != null && !response.getHeaders().isEmpty()) {
+            var respHeaders = exchange.getResponseHeaders();
+            response.getHeaders().forEach((name, val) -> respHeaders.add(cachedHttpString(name), val));
         }
         if (encoded.stream() == null) {
             exchange.getResponseSender().send(encoded.first());
@@ -453,6 +491,17 @@ final class NativeMockHttpHandler implements HttpHandler {
             chunks.prepareBatch();
             return new EncodedResponse(null, chunks, body.byteLength(),
                     responseContentType(body.firstSignificantCharacter()));
+        }
+        if (response.getCachedBody() != null) {
+            ByteBuffer cachedUtf8 = response.getCachedBody().utf8ReadOnlyBuffer();
+            if (cachedUtf8 != null) {
+                int len = cachedUtf8.remaining();
+                if (len > resources.maxBodyBytes) {
+                    fail(exchange, 502, "Response body exceeds native HTTP limit");
+                    return null;
+                }
+                return new EncodedResponse(cachedUtf8, null, len, response.getCachedBody().defaultContentType());
+            }
         }
         String value = response.getBody() == null ? "" : response.getBody();
         if (value.length() > resources.maxBodyBytes) {

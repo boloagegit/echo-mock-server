@@ -28,8 +28,18 @@ public class PipelineResult {
     /** Response time (milliseconds) */
     private final int responseTimeMs;
 
-    /** Matching chain JSON */
+    /** Matching chain JSON (computed eagerly when logging is active, or lazily on demand) */
     private final String matchChainJson;
+
+    /** Optional lazy supplier when matchChainJson was deferred on the hot path */
+    private final java.util.function.Supplier<String> matchChainJsonSupplier;
+
+    public String getMatchChainJson() {
+        if (matchChainJson != null) {
+            return matchChainJson;
+        }
+        return matchChainJsonSupplier != null ? matchChainJsonSupplier.get() : null;
+    }
 
     /** Delay time (milliseconds) */
     private final long delayMs;

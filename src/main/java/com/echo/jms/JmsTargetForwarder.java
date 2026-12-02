@@ -46,15 +46,18 @@ public final class JmsTargetForwarder {
     private final Map<String, TargetClient> selectedTargetClients = new ConcurrentHashMap<>();
     private volatile ConnectionFactory targetFactory;
     private volatile Connection targetConnection;
+    private volatile ReplyChannelPool legacyReplyPool;
     private volatile String activeTargetKey;
-    private int sessionCacheSize;
-    private boolean boundedWaitsEnabled;
+    private volatile int sessionCacheSize;
+    private volatile boolean boundedWaitsEnabled;
+    private volatile boolean reuseReplyQueue;
 
     /** Configured once by Spring, or explicitly by standalone clients before their first use. */
     @Autowired
     public void configureResources(JmsProperties properties) {
         sessionCacheSize = properties.getForward().getSessionCacheSize();
         boundedWaitsEnabled = properties.getForward().isBoundedWaitsEnabled();
+        reuseReplyQueue = properties.getForward().isReuseReplyQueue();
     }
 
     @Autowired
@@ -92,6 +95,7 @@ public final class JmsTargetForwarder {
 
     @jakarta.annotation.PreDestroy
     public synchronized void cleanup() {
+        closeLegacyReplyPool();
         if (targetConnection != null) {
             try {
                 targetConnection.close();
@@ -107,6 +111,14 @@ public final class JmsTargetForwarder {
             selected = detachSelectedClients("", null);
         }
         selected.forEach(TargetClient::close);
+    }
+
+    private void closeLegacyReplyPool() {
+        ReplyChannelPool pool = legacyReplyPool;
+        legacyReplyPool = null;
+        if (pool != null) {
+            pool.closeAll();
+        }
     }
 
     /**
@@ -173,9 +185,9 @@ public final class JmsTargetForwarder {
                 return exchangeSelected(body, originalMessage, resolved, trace);
             }
             ConnectionFactory factory = getOrCreateFactory(resolved);
-            return exchange(body, originalMessage, target,
-                    getConnection(factory, resolved.cacheKey()),
-                    () -> resetConnection(resolved.cacheKey()), trace);
+            Connection conn = getConnection(factory, resolved.cacheKey());
+            return exchange(body, originalMessage, target, conn,
+                    legacyReplyPool, () -> resetConnection(resolved.cacheKey()), trace);
 
         } catch (JMSException e) {
             trace.failure("FORWARD_FAILED", e);
@@ -287,6 +299,7 @@ public final class JmsTargetForwarder {
                 return;
             }
             if (targetConnection != null) {
+                closeLegacyReplyPool();
                 try {
                     targetConnection.close();
                 } catch (Exception e) {
@@ -329,6 +342,8 @@ public final class JmsTargetForwarder {
             try {
                 conn.start();
                 targetConnection = conn;
+                legacyReplyPool = (reuseReplyQueue && sessionCacheSize > 0)
+                        ? new ReplyChannelPool(sessionCacheSize) : null;
             } catch (JMSException | RuntimeException e) {
                 try {
                     conn.close();
@@ -362,7 +377,76 @@ public final class JmsTargetForwarder {
     }
 
     private String exchange(String body, Message originalMessage, JmsProperties.Target target,
-                            Connection connection, Runnable retireConnection, Trace trace) throws JMSException {
+                            Connection connection, ReplyChannelPool replyPool,
+                            Runnable retireConnection, Trace trace) throws JMSException {
+        if (replyPool != null) {
+            return exchangePooled(body, originalMessage, target, connection, replyPool, retireConnection, trace);
+        }
+        return exchangeUncached(body, originalMessage, target, connection, retireConnection, trace);
+    }
+
+    private String exchangePooled(String body, Message originalMessage, JmsProperties.Target target,
+                                  Connection connection, ReplyChannelPool replyPool,
+                                  Runnable retireConnection, Trace trace) throws JMSException {
+        String targetQueue = target.getQueue();
+        long timeoutMs = target.getTimeoutSeconds() * 1000L;
+        ReplyChannel channel = replyPool.acquire(connection, trace);
+        boolean reusable = false;
+        try {
+            Queue destQueue = channel.queueFor(targetQueue);
+            trace.stage("CREATE_MESSAGE");
+            TextMessage forwardMsg = channel.session.createTextMessage(body);
+            forwardMsg.setJMSReplyTo(channel.replyQueue);
+            if (originalMessage != null) {
+                try {
+                    forwardMsg.setJMSCorrelationID(originalMessage.getJMSMessageID());
+                } catch (Exception e) {
+                    log.debug("Failed to set JMSCorrelationID: {}", e.getMessage());
+                }
+            }
+            trace.stage("SEND");
+            channel.producer.send(destQueue, forwardMsg);
+            JmsDiagnosticMetadata.outbound(trace, forwardMsg, channel.replyQueue);
+            log.debug("Forwarded message to target queue: {}", targetQueue);
+            trace.stage("RECEIVE_REPLY");
+            long waitStarted = System.nanoTime();
+            Message response = channel.consumer.receive(timeoutMs);
+            long waitMs = java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - waitStarted);
+            if (response instanceof TextMessage textMessage) {
+                JmsDiagnosticMetadata.reply(trace, response, waitMs);
+                log.debug("Received response from target JMS");
+                trace.stage("READ_REPLY");
+                String replyText = textMessage.getText();
+                reusable = true;
+                return replyText;
+            }
+            if (metrics != null) {
+                if (response == null) metrics.receiveTimedOut();
+                else metrics.invalidReply();
+            }
+            if (response == null) {
+                if (trace.enabled()) {
+                    trace.event("REPLY_WAIT_END", "outcome", "NO_REPLY", "waitMs", waitMs,
+                            "timeoutMs", timeoutMs, "possibleConsumerClose", waitMs < timeoutMs);
+                } else {
+                    log.warn("Target JMS receive returned no message (timeout or consumer closed)");
+                }
+            } else {
+                JmsDiagnosticMetadata.reply(trace, response, waitMs);
+                if (!trace.enabled()) log.warn("Target JMS returned a non-TextMessage reply");
+            }
+            return "<error>JMS response timeout</error>";
+        } finally {
+            if (reusable) {
+                replyPool.release(channel, retireConnection, trace, metrics);
+            } else {
+                channel.close(retireConnection, trace, metrics);
+            }
+        }
+    }
+
+    private String exchangeUncached(String body, Message originalMessage, JmsProperties.Target target,
+                                    Connection connection, Runnable retireConnection, Trace trace) throws JMSException {
         String targetQueue = target.getQueue();
         long timeoutMs = target.getTimeoutSeconds() * 1000L;
         trace.stage("CREATE_SESSION");
@@ -446,7 +530,9 @@ public final class JmsTargetForwarder {
         trace.stage("CONNECT");
         try (TargetClientUse client = acquireSelectedClient(resolved)) {
             try {
-                return exchange(body, originalMessage, resolved.target(), client.connection(),
+                Connection conn = client.connection();
+                return exchange(body, originalMessage, resolved.target(), conn,
+                        reuseReplyQueue ? client.replyPool(sessionCacheSize) : null,
                         () -> retireSelectedClient(resolved.cacheKey(), client), trace);
             } catch (JMSException e) {
                 // Reset the actual failed client, not a newer replacement with the same cache key.
@@ -585,6 +671,18 @@ public final class JmsTargetForwarder {
             return connection;
         }
 
+        private volatile ReplyChannelPool replyPool;
+
+        private synchronized ReplyChannelPool replyPool(int maxChannels) {
+            if (maxChannels <= 0 || closed) {
+                return null;
+            }
+            if (replyPool == null) {
+                replyPool = new ReplyChannelPool(maxChannels);
+            }
+            return replyPool;
+        }
+
         private synchronized void release() {
             users--;
             if (users < 0) {
@@ -607,6 +705,11 @@ public final class JmsTargetForwarder {
         private void closeResources() {
             if (closed) return;
             closed = true;
+            ReplyChannelPool pool = replyPool;
+            replyPool = null;
+            if (pool != null) {
+                pool.closeAll();
+            }
             if (connection != null) {
                 try {
                     connection.close();
@@ -637,6 +740,10 @@ public final class JmsTargetForwarder {
             return owner.connection();
         }
 
+        private ReplyChannelPool replyPool(int maxChannels) {
+            return owner.replyPool(maxChannels);
+        }
+
         @Override
         public void close() {
             synchronized (this) {
@@ -647,7 +754,137 @@ public final class JmsTargetForwarder {
         }
     }
 
+    /**
+     * Bounded pool of single-flight request-reply channels (each holding a dedicated Session,
+     * TemporaryQueue, unnamed MessageProducer, and MessageConsumer). Channels are only returned
+     * after a normal reply; timeouts or errors immediately close and delete the TemporaryQueue so
+     * late replies can never leak to subsequent callers.
+     */
+    private static final class ReplyChannelPool {
+        private final int maxChannels;
+        private final java.util.concurrent.ConcurrentLinkedDeque<ReplyChannel> idle =
+                new java.util.concurrent.ConcurrentLinkedDeque<>();
+        private final java.util.concurrent.atomic.AtomicInteger idleCount =
+                new java.util.concurrent.atomic.AtomicInteger();
+        private volatile boolean closed;
+
+        private ReplyChannelPool(int maxChannels) {
+            this.maxChannels = maxChannels;
+        }
+
+        private ReplyChannel acquire(Connection connection, Trace trace) throws JMSException {
+            ReplyChannel cached = idle.pollFirst();
+            if (cached != null) {
+                idleCount.decrementAndGet();
+                return cached;
+            }
+            return ReplyChannel.open(connection, trace);
+        }
+
+        private void release(ReplyChannel channel, Runnable retireConnection, Trace trace, JmsRuntimeMetrics metrics) {
+            if (closed) {
+                channel.close(retireConnection, trace, metrics);
+                return;
+            }
+            if (idleCount.incrementAndGet() <= maxChannels) {
+                idle.offerFirst(channel);
+                if (closed) {
+                    closeAll();
+                }
+            } else {
+                idleCount.decrementAndGet();
+                channel.close(retireConnection, trace, metrics);
+            }
+        }
+
+        private void closeAll() {
+            closed = true;
+            ReplyChannel ch;
+            while ((ch = idle.pollFirst()) != null) {
+                idleCount.decrementAndGet();
+                ch.closeQuietly();
+            }
+        }
+    }
+
+    private static final class ReplyChannel {
+        private final Session session;
+        private final TemporaryQueue replyQueue;
+        private final MessageProducer producer;
+        private final MessageConsumer consumer;
+        private final java.util.HashMap<String, Queue> queues = new java.util.HashMap<>(4);
+
+        private ReplyChannel(Session session, TemporaryQueue replyQueue,
+                             MessageProducer producer, MessageConsumer consumer) {
+            this.session = session;
+            this.replyQueue = replyQueue;
+            this.producer = producer;
+            this.consumer = consumer;
+        }
+
+        private static ReplyChannel open(Connection connection, Trace trace) throws JMSException {
+            trace.stage("CREATE_SESSION");
+            Session session = connection.createSession(false, Session.AUTO_ACKNOWLEDGE);
+            TemporaryQueue replyQueue = null;
+            MessageProducer producer = null;
+            MessageConsumer consumer = null;
+            try {
+                trace.stage("CREATE_REPLY_QUEUE");
+                replyQueue = session.createTemporaryQueue();
+                trace.stage("CREATE_PRODUCER");
+                producer = session.createProducer(null);
+                trace.stage("CREATE_CONSUMER");
+                consumer = session.createConsumer(replyQueue);
+                return new ReplyChannel(session, replyQueue, producer, consumer);
+            } catch (JMSException | RuntimeException e) {
+                closeBestEffort(consumer, producer, replyQueue, session);
+                throw e;
+            }
+        }
+
+        private Queue queueFor(String targetQueue) throws JMSException {
+            Queue q = queues.get(targetQueue);
+            if (q == null) {
+                q = session.createQueue(targetQueue);
+                if (queues.size() < 64) {
+                    queues.put(targetQueue, q);
+                }
+            }
+            return q;
+        }
+
+        private void close(Runnable retireConnection, Trace trace, JmsRuntimeMetrics metrics) {
+            try { consumer.close(); } catch (Exception e) { log.debug("Error closing pooled JMS consumer: {}", e.getMessage()); }
+            try { producer.close(); } catch (Exception e) { log.debug("Error closing pooled JMS producer: {}", e.getMessage()); }
+            try {
+                replyQueue.delete();
+            } catch (JMSException | RuntimeException e) {
+                trace.failure("TEMP_QUEUE_CLEANUP_FAILED", e);
+                if (metrics != null) metrics.cleanupFailed();
+                if (!trace.enabled()) {
+                    log.warn("Failed to delete temporary JMS reply queue; retiring connection: {}", e.getMessage());
+                }
+                retireConnection.run();
+            } finally {
+                try { session.close(); } catch (Exception e) { log.debug("Error closing pooled JMS session: {}", e.getMessage()); }
+            }
+        }
+
+        private void closeQuietly() {
+            closeBestEffort(consumer, producer, replyQueue, session);
+        }
+
+        private static void closeBestEffort(MessageConsumer consumer, MessageProducer producer,
+                                            TemporaryQueue replyQueue, Session session) {
+            if (consumer != null) { try { consumer.close(); } catch (Exception e) { log.debug("Error closing pooled JMS consumer: {}", e.getMessage()); } }
+            if (producer != null) { try { producer.close(); } catch (Exception e) { log.debug("Error closing pooled JMS producer: {}", e.getMessage()); } }
+            if (replyQueue != null) { try { replyQueue.delete(); } catch (Exception e) { log.debug("Error deleting pooled JMS reply queue: {}", e.getMessage()); } }
+            if (session != null) { try { session.close(); } catch (Exception e) { log.debug("Error closing pooled JMS session: {}", e.getMessage()); } }
+        }
+    }
+
     private synchronized void closeActiveForSwitch() {
+        closeLegacyReplyPool();
         if (targetConnection != null) {
             try {
                 targetConnection.close();

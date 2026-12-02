@@ -299,6 +299,13 @@ public class RequestLogService implements ServeEventListener {
         return true;
     }
 
+    @Override
+    public boolean inactive() {
+        return configService.isRequestLogDisabled();
+    }
+
+    private volatile LogAgent cachedLogAgent;
+
     /**
      * Record a processed request.
      * <p>
@@ -310,7 +317,13 @@ public class RequestLogService implements ServeEventListener {
         if (configService.isRequestLogDisabled()) {
             return;
         }
-        LogAgent agent = logAgentProvider.getIfAvailable();
+        LogAgent agent = cachedLogAgent;
+        if (agent == null) {
+            agent = logAgentProvider.getIfAvailable();
+            if (agent != null) {
+                cachedLogAgent = agent;
+            }
+        }
         if (agent == null) {
             if (agentUnavailableWarned.compareAndSet(false, true)) {
                 log.warn("LogAgent unavailable; requests cannot be durably acknowledged");
