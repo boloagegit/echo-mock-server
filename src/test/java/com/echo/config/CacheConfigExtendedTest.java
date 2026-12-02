@@ -108,4 +108,21 @@ class CacheConfigExtendedTest {
         assertThat(cache.getIfPresent(1L).body()).isEqualTo("value");
         assertThat(cache.getIfPresent(999L)).isNull();
     }
+
+    @Test
+    void effectiveBodyCacheMaxBytes_shouldApplyHeapGuardrailWhileRespectingSmallerConfig() {
+        long mib = 1024L * 1024L;
+        // 200 MiB default on a 512 MiB heap is capped to 20% (~102.4 MiB)
+        assertThat(CacheConfig.effectiveBodyCacheMaxBytes(200 * mib, 512 * mib))
+                .isEqualTo((512 * mib) / 5);
+        // Very small heap still retains a 16 MiB floor when configured >= 16 MiB
+        assertThat(CacheConfig.effectiveBodyCacheMaxBytes(200 * mib, 64 * mib))
+                .isEqualTo(16 * mib);
+        // Explicit smaller limit (e.g. 8 MiB) is preserved
+        assertThat(CacheConfig.effectiveBodyCacheMaxBytes(8 * mib, 512 * mib))
+                .isEqualTo(8 * mib);
+        // Large heap (2 GiB) keeps configured 200 MiB
+        assertThat(CacheConfig.effectiveBodyCacheMaxBytes(200 * mib, 2048 * mib))
+                .isEqualTo(200 * mib);
+    }
 }
