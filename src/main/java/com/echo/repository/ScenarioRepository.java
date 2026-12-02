@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.Optional;
 
 public interface ScenarioRepository extends JpaRepository<Scenario, Long> {
@@ -21,4 +22,15 @@ public interface ScenarioRepository extends JpaRepository<Scenario, Long> {
     int updateStateIfMatch(@Param("name") String scenarioName,
                            @Param("expectedState") String expectedState,
                            @Param("newState") String newState);
+
+    /** Bulk reset all non-default scenarios in one SQL statement */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE Scenario s SET s.currentState = :state, s.updatedAt = CURRENT_TIMESTAMP, s.version = COALESCE(s.version, 0) + 1 " +
+           "WHERE s.currentState <> :state")
+    int resetAllStates(@Param("state") String state);
+
+    /** Bulk delete orphan scenarios not referenced by any active rule */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("DELETE FROM Scenario s WHERE s.scenarioName NOT IN :activeNames")
+    int deleteOrphansNotIn(@Param("activeNames") Collection<String> activeNames);
 }

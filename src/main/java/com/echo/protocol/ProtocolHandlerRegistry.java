@@ -157,6 +157,26 @@ public class ProtocolHandlerRegistry {
         return extendRules(ids, extendedAt, CurrentOperator.username());
     }
 
+    private static final int BATCH_CHUNK_SIZE = 500;
+
+    /**
+     * Batch delete rules by IDs (cross-protocol, chunked to stay within DB bind-parameter limits).
+     */
+    public int deleteByIds(List<String> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return 0;
+        }
+        List<String> unique = ids.stream().filter(Objects::nonNull).distinct().toList();
+        int deleted = 0;
+        for (int start = 0; start < unique.size(); start += BATCH_CHUNK_SIZE) {
+            List<String> chunk = unique.subList(start, Math.min(start + BATCH_CHUNK_SIZE, unique.size()));
+            for (ProtocolHandler handler : handlers) {
+                deleted += handler.deleteByIds(chunk);
+            }
+        }
+        return deleted;
+    }
+
     /**
      * Deletion rule according to responseId (cross-protocol)
      */
@@ -164,6 +184,24 @@ public class ProtocolHandlerRegistry {
         return handlers.stream()
                 .mapToInt(h -> h.deleteByResponseId(responseId))
                 .sum();
+    }
+
+    /**
+     * Batch delete rules by responseIds (cross-protocol, chunked).
+     */
+    public int deleteByResponseIds(List<Long> responseIds) {
+        if (responseIds == null || responseIds.isEmpty()) {
+            return 0;
+        }
+        List<Long> unique = responseIds.stream().filter(Objects::nonNull).distinct().toList();
+        int deleted = 0;
+        for (int start = 0; start < unique.size(); start += BATCH_CHUNK_SIZE) {
+            List<Long> chunk = unique.subList(start, Math.min(start + BATCH_CHUNK_SIZE, unique.size()));
+            for (ProtocolHandler handler : handlers) {
+                deleted += handler.deleteByResponseIds(chunk);
+            }
+        }
+        return deleted;
     }
 
     /**

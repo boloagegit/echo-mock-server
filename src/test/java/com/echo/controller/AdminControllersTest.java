@@ -697,18 +697,14 @@ class AdminControllersTest {
     @Test
     @SuppressWarnings("unchecked")
     void deleteRules_shouldDeleteSelectedRules() {
-        HttpRule existing = HttpRule.builder().id("uuid-1").build();
-        RuleDto existingDto = RuleDto.builder().id("uuid-1").protocol(Protocol.HTTP).build();
-        doReturn(Optional.of(existing)).when(protocolHandlerRegistry).findById(any(String.class));
-        when(protocolHandlerRegistry.toDto(any(), any(), anyBoolean())).thenReturn(existingDto);
-        var handler = mock(com.echo.protocol.ProtocolHandler.class);
-        when(protocolHandlerRegistry.getHandler(Protocol.HTTP)).thenReturn(Optional.of(handler));
-        
-        var response = rules.deleteRules(List.of("uuid-1", "uuid-2"));
-        
+        List<String> ids = List.of("uuid-1", "uuid-2");
+        when(protocolHandlerRegistry.deleteByIds(ids)).thenReturn(2);
+
+        var response = rules.deleteRules(ids);
+
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(((java.util.Map<String, Object>) response.getBody()).get("deleted")).isEqualTo(2);
-        verify(handler, times(2)).deleteById(any(String.class));
+        verify(protocolHandlerRegistry).deleteByIds(ids);
     }
 
     @Test

@@ -59,6 +59,9 @@ public class ResponseTemplateService {
     private static final int MAX_RANDOM_LENGTH = 10_000;
     private static final int DEFAULT_TEMPLATE_CACHE_MIB = 16;
     private static final long MEBIBYTE = 1024L * 1024L;
+    private final Cache<String, java.util.regex.Pattern> regexCache = Caffeine.newBuilder()
+            .maximumSize(1_024)
+            .build();
 
     // Faker data arrays
     private static final String[] FIRST_NAMES = {
@@ -286,9 +289,12 @@ public class ResponseTemplateService {
                 return false;
             }
             try {
+                java.util.regex.Pattern pattern = regexCache.get(regex, r -> java.util.regex.Pattern.compile(".*" + r + ".*"));
+                if (pattern == null) {
+                    return false;
+                }
                 CharSequence wrapped = new InterruptibleCharSequence(input, 1000);
-                return java.util.regex.Pattern.compile(".*" + regex + ".*")
-                        .matcher(wrapped).matches();
+                return pattern.matcher(wrapped).matches();
             } catch (InterruptibleCharSequence.RegexTimeoutException e) {
                 return false;
             } catch (Exception e) {

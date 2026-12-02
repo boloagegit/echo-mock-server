@@ -8,6 +8,7 @@ import java.util.Optional;
 
 public interface JmsTargetConnectionRepository extends JpaRepository<JmsTargetConnection, Long> {
     List<JmsTargetConnection> findAllByOrderByNameAsc();
+    List<JmsTargetConnection> findByDefaultConnectionTrue();
     Optional<JmsTargetConnection> findFirstByDefaultConnectionTrueAndEnabledTrue();
     boolean existsByNameIgnoreCase(String name);
     boolean existsByNameIgnoreCaseAndIdNot(String name, Long id);

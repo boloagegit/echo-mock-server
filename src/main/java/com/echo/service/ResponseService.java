@@ -35,8 +35,29 @@ public class ResponseService {
     private final CacheManager cacheManager;
     private final Optional<CacheInvalidationService> cacheInvalidationService;
 
+    private static final int BATCH_CHUNK_SIZE = 500;
+
     public List<Response> findAll() {
         return responseRepository.findAll();
+    }
+
+    /** Batch-load Response entities by ID (chunked to stay within DB bind-parameter limits). */
+    public Map<Long, Response> findAllByIds(java.util.Collection<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return Map.of();
+        }
+        List<Long> unique = ids.stream().filter(java.util.Objects::nonNull).distinct().toList();
+        if (unique.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, Response> result = new HashMap<>(unique.size());
+        for (int start = 0; start < unique.size(); start += BATCH_CHUNK_SIZE) {
+            List<Long> chunk = unique.subList(start, Math.min(start + BATCH_CHUNK_SIZE, unique.size()));
+            for (Response r : responseRepository.findAllById(chunk)) {
+                result.put(r.getId(), r);
+            }
+        }
+        return result;
     }
 
     public long count() {
@@ -219,6 +240,36 @@ public class ResponseService {
             cacheInvalidationService.ifPresent(CacheInvalidationService::publishInvalidation);
         }
         return rulesDeleted;
+    }
+
+    /**
+     * Batch delete multiple Responses and their referenced Rules in chunked SQL statements,
+     * evicting caches and broadcasting invalidation once at the end.
+     */
+    @Transactional
+    public DeleteAllResult deleteWithRulesBatch(List<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return new DeleteAllResult(0, 0);
+        }
+        List<Long> unique = ids.stream().filter(java.util.Objects::nonNull).distinct().toList();
+        if (unique.isEmpty()) {
+            return new DeleteAllResult(0, 0);
+        }
+        int rulesDeleted = protocolHandlerRegistry.deleteByResponseIds(unique);
+        int responsesDeleted = 0;
+        for (int start = 0; start < unique.size(); start += BATCH_CHUNK_SIZE) {
+            List<Long> chunk = unique.subList(start, Math.min(start + BATCH_CHUNK_SIZE, unique.size()));
+            responsesDeleted += responseRepository.deleteByIds(chunk);
+        }
+        if (responsesDeleted > 0 || rulesDeleted > 0) {
+            bodiesChanged(unique);
+            if (rulesDeleted > 0) {
+                evictRuleCache();
+                cacheInvalidationService.ifPresent(CacheInvalidationService::publishInvalidation);
+            }
+        }
+        log.info("Batch deleted {} responses and {} rules", responsesDeleted, rulesDeleted);
+        return new DeleteAllResult(responsesDeleted, rulesDeleted);
     }
 
     /** Delete all Response and Rule, return the deletion quantity */

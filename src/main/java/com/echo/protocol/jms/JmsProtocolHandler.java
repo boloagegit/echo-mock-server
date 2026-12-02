@@ -151,6 +151,14 @@ public class JmsProtocolHandler extends AbstractProtocolHandler {
         repository.deleteById(id);
     }
 
+    @Override
+    public int deleteByIds(List<String> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return 0;
+        }
+        return repository.deleteByIds(ids);
+    }
+
     /**
      * Query JMS rules, including the wildcard fallback.
      */
@@ -183,6 +191,14 @@ public class JmsProtocolHandler extends AbstractProtocolHandler {
     @Override
     public int deleteByResponseId(Long responseId) {
         return repository.deleteByResponseId(responseId);
+    }
+
+    @Override
+    public int deleteByResponseIds(List<Long> responseIds) {
+        if (responseIds == null || responseIds.isEmpty()) {
+            return 0;
+        }
+        return repository.deleteByResponseIds(responseIds);
     }
 
     @Override
