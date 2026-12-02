@@ -1,5 +1,9 @@
 server:
   port: 8080
+  compression:
+    enabled: true
+    min-response-size: 1024
+    mime-types: text/html,text/xml,text/plain,text/css,text/javascript,application/javascript,application/json,image/svg+xml
   undertow:
     max-http-post-size: 10485760  # 10MB, allow large request with base64 picture to enter
     threads:
