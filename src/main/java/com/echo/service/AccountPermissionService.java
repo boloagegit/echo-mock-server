@@ -36,7 +36,10 @@ public class AccountPermissionService {
     private final AccountPermissionRepository repository;
 
     /** One account and the permissions granted to it. */
-    public record Grant(String username, Set<Permission> permissions, String grantedBy, LocalDateTime grantedAt) {
+    public record Grant(String username, List<Permission> permissions, String grantedBy, LocalDateTime grantedAt) {
+        public Grant {
+            permissions = List.copyOf(permissions);
+        }
     }
 
     /** True for ADMIN accounts, or when the permission was granted to this signed-in account. */
@@ -92,7 +95,7 @@ public class AccountPermissionService {
         }
         repository.flush();
         List<AccountPermission> rows = repository.findByUsernameKey(key);
-        return rows.isEmpty() ? new Grant(name, EnumSet.noneOf(Permission.class), null, null) : toGrant(rows);
+        return rows.isEmpty() ? new Grant(name, List.of(), null, null) : toGrant(rows);
     }
 
     /** Removes every grant of an account, e.g. when a built-in account is deleted. */
@@ -114,7 +117,7 @@ public class AccountPermissionService {
                 latest = row;
             }
         }
-        return new Grant(latest.getUsername(), permissions, latest.getGrantedBy(), latest.getGrantedAt());
+        return new Grant(latest.getUsername(), List.copyOf(permissions), latest.getGrantedBy(), latest.getGrantedAt());
     }
 
     static String validUsername(String username) {

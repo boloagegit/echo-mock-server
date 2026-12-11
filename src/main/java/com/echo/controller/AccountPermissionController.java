@@ -33,11 +33,12 @@ public class AccountPermissionController {
                                      Principal principal) {
         List<Permission> wanted = new ArrayList<>();
         for (String name : body == null ? List.<String>of() : body.getOrDefault("permissions", List.of())) {
-            try {
-                wanted.add(Permission.valueOf(name));
-            } catch (IllegalArgumentException | NullPointerException unknown) {
+            Permission permission = name == null ? null : Arrays.stream(Permission.values())
+                    .filter(candidate -> candidate.name().equals(name)).findFirst().orElse(null);
+            if (permission == null) {
                 return ResponseEntity.badRequest().body(Map.of("error", "UNKNOWN_PERMISSION"));
             }
+            wanted.add(permission);
         }
         try {
             return ResponseEntity.ok(permissions.replace(username, wanted, principal.getName()));
