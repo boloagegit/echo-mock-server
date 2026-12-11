@@ -16,7 +16,6 @@ import java.util.Collection;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -53,7 +52,9 @@ public class AccountPermissionService {
             return true;
         }
         String key = key(authentication.getName());
-        return key != null && repository.existsByUsernameKeyAndPermission(key, permission);
+        // Compared again here: MySQL/MariaDB/SQL Server collations compare strings case-insensitively.
+        return key != null && repository.findByUsernameKey(key).stream()
+                .anyMatch(row -> key.equals(row.getUsernameKey()) && row.getPermission() == permission);
     }
 
     public static boolean isAdmin(Authentication authentication) {
@@ -80,7 +81,7 @@ public class AccountPermissionService {
         String key = key(name);
         Set<Permission> wanted = permissions == null || permissions.isEmpty()
                 ? EnumSet.noneOf(Permission.class) : EnumSet.copyOf(permissions);
-        List<AccountPermission> existing = repository.findByUsernameKey(key);
+        List<AccountPermission> existing = exact(repository.findByUsernameKey(key), key);
         for (AccountPermission row : existing) {
             if (!wanted.remove(row.getPermission())) {
                 repository.delete(row);
@@ -94,7 +95,7 @@ public class AccountPermissionService {
             log.info("Granted {} to account {} by {}", permission, name, grantedBy);
         }
         repository.flush();
-        List<AccountPermission> rows = repository.findByUsernameKey(key);
+        List<AccountPermission> rows = exact(repository.findByUsernameKey(key), key);
         return rows.isEmpty() ? new Grant(name, List.of(), null, null) : toGrant(rows);
     }
 
@@ -102,9 +103,17 @@ public class AccountPermissionService {
     @Transactional
     public void revokeAll(String username) {
         String key = key(username);
-        if (key != null && repository.deleteByUsernameKey(key) > 0) {
+        if (key == null) return;
+        List<AccountPermission> rows = exact(repository.findByUsernameKey(key), key);
+        if (!rows.isEmpty()) {
+            repository.deleteAll(rows);
             log.info("Revoked all extra permissions from account {}", username);
         }
+    }
+
+    /** Rows whose key matches exactly, whatever the database collation. */
+    private static List<AccountPermission> exact(List<AccountPermission> rows, String key) {
+        return rows.stream().filter(row -> key.equals(row.getUsernameKey())).toList();
     }
 
     private static Grant toGrant(List<AccountPermission> rows) {
@@ -129,9 +138,13 @@ public class AccountPermissionService {
         return name;
     }
 
+    /**
+     * Exact (case-sensitive) match: built-in user names are case-sensitive, so folding case would let
+     * a differently cased account, e.g. a self-registered one, inherit another account's grants.
+     */
     static String key(String username) {
         if (username == null) return null;
         String name = username.trim();
-        return name.isEmpty() ? null : name.toLowerCase(Locale.ROOT);
+        return name.isEmpty() ? null : name;
     }
 }

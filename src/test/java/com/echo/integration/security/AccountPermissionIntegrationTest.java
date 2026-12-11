@@ -56,8 +56,7 @@ class AccountPermissionIntegrationTest extends BaseIntegrationTest {
 
     @Test
     void aGrantAllowsExportAndImportAtOnceAndRevokingRemovesItAtOnce() throws Exception {
-        // Upper case on purpose: user names match without regard to case, as LDAP does.
-        var granted = grant("Vendor-Transfer", List.of("BULK_TRANSFER"));
+        var granted = grant(VENDOR, List.of("BULK_TRANSFER"));
         assertThat(granted.getStatusCode().value()).isEqualTo(200);
         assertThat(granted.getBody()).contains("BULK_TRANSFER").contains("\"grantedBy\":\"admin\"");
 
@@ -82,6 +81,19 @@ class AccountPermissionIntegrationTest extends BaseIntegrationTest {
         assertThat(grant(VENDOR, List.of()).getStatusCode().value()).isEqualTo(200);
         assertThat(vendor().getForEntity("/api/admin/rules/export", String.class).getStatusCode().value()).isEqualTo(403);
         assertThat(status().get("canBulkTransfer").asBoolean()).isFalse();
+    }
+
+    @Test
+    void aGrantDoesNotApplyToADifferentlyCasedAccount() throws Exception {
+        // Built-in user names are case-sensitive, so another account such as a self-registered
+        // "Vendor-Transfer" must not inherit the grant of "vendor-transfer".
+        assertThat(grant("Vendor-Transfer", List.of("BULK_TRANSFER")).getStatusCode().value()).isEqualTo(200);
+        try {
+            assertThat(vendor().getForEntity("/api/admin/rules/export", String.class).getStatusCode().value()).isEqualTo(403);
+            assertThat(status().get("canBulkTransfer").asBoolean()).isFalse();
+        } finally {
+            adminClient().exchange("/api/admin/account-permissions/Vendor-Transfer", HttpMethod.DELETE, null, Void.class);
+        }
     }
 
     @Test

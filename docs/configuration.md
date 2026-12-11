@@ -160,7 +160,7 @@ ADMIN can manage built-in accounts via the admin UI:
 ADMIN can let individual USER accounts export and import without making them administrators. On the
 **Account Management** page, turn on **Import / export** in a built-in account's details, or use
 **Extra permissions → Grant to an account** for any user name, including LDAP accounts that have no
-built-in account. User names match without regard to case.
+built-in account. User names must match exactly, including upper and lower case.
 
 - The account can use every export and import in the rules and responses data menus (JSON, Excel and
   OpenAPI). Bulk import/export must still be enabled (`ECHO_BULK_IMPORT_EXPORT_ENABLED=true`).

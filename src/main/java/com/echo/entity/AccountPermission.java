@@ -31,7 +31,7 @@ public class AccountPermission {
     @Column(nullable = false, length = 100)
     private String username;
 
-    /** Lower-case user name used for matching, since LDAP names are not case-sensitive. */
+    /** Trimmed user name used for matching; exact and case-sensitive, like built-in accounts. */
     @Column(name = "username_key", nullable = false, length = 100)
     private String usernameKey;
 
