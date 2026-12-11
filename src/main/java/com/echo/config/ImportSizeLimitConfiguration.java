@@ -2,6 +2,7 @@ package com.echo.config;
 
 import io.undertow.server.HttpHandler;
 import io.undertow.server.HttpServerExchange;
+import io.undertow.server.protocol.http.HttpContinue;
 import io.undertow.util.Headers;
 import io.undertow.util.Methods;
 import jakarta.servlet.FilterChain;
@@ -48,6 +49,9 @@ public class ImportSizeLimitConfiguration {
     public static final String CODE = "IMPORT_TOO_LARGE";
     /** Room for multipart boundaries, part headers and small form fields around the file. */
     static final long MULTIPART_OVERHEAD_BYTES = 64 * 1024;
+    /** Oversized bodies up to this many times the limit are read and discarded before the 413. */
+    static final long DRAIN_LIMIT_FACTOR = 4;
+    static final long MIN_DRAIN_BYTES = 128L * 1024 * 1024;
 
     static final Set<String> JSON_IMPORT_PATHS = Set.of(
             "/api/admin/rules/import/preview",
@@ -138,11 +142,9 @@ public class ImportSizeLimitConfiguration {
                 boolean json = JSON_IMPORT_PATHS.contains(path);
                 if (json || UPLOAD_PATHS.contains(path)) {
                     long wanted = json ? limits.json() : limits.upload();
-                    if (wanted >= 0 && exchange.getRequestContentLength() > wanted) {
-                        exchange.setPersistent(false);
-                        exchange.setStatusCode(HttpServletResponse.SC_REQUEST_ENTITY_TOO_LARGE);
-                        exchange.getResponseHeaders().put(Headers.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE);
-                        exchange.getResponseSender().send(body(json ? limits.json() : limits.file()));
+                    long length = exchange.getRequestContentLength();
+                    if (wanted >= 0 && length > wanted) {
+                        rejectDeclaredLength(exchange, length, wanted, body(json ? limits.json() : limits.file()));
                         return;
                     }
                     long current = exchange.getMaxEntitySize();
@@ -152,6 +154,33 @@ public class ImportSizeLimitConfiguration {
                 }
             }
             next.handleRequest(exchange);
+        }
+
+        /**
+         * Answers 413 for a declared Content-Length above the limit. Closing the connection while the
+         * client is still sending makes some TCP stacks (notably Windows) reset it, and the client then
+         * never sees the answer; so a body up to {@link #DRAIN_LIMIT_FACTOR} times the limit (at least
+         * {@link #MIN_DRAIN_BYTES}) is read and discarded first. Larger bodies, and clients waiting for
+         * 100-continue, are answered at once and the connection is closed.
+         */
+        private static void rejectDeclaredLength(HttpServerExchange exchange, long length, long limit, String body) {
+            long drainable = Math.max(MIN_DRAIN_BYTES, limit > Long.MAX_VALUE / DRAIN_LIMIT_FACTOR
+                    ? Long.MAX_VALUE : limit * DRAIN_LIMIT_FACTOR);
+            if (length > drainable || HttpContinue.requiresContinueResponse(exchange)) {
+                exchange.setPersistent(false);
+                sendTooLarge(exchange, body);
+                return;
+            }
+            exchange.setMaxEntitySize(length);
+            exchange.getRequestReceiver().receivePartialBytes(
+                    (ex, ignored, last) -> { if (last) sendTooLarge(ex, body); },
+                    (ex, error) -> { ex.setPersistent(false); ex.endExchange(); });
+        }
+
+        private static void sendTooLarge(HttpServerExchange exchange, String body) {
+            exchange.setStatusCode(HttpServletResponse.SC_REQUEST_ENTITY_TOO_LARGE);
+            exchange.getResponseHeaders().put(Headers.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE);
+            exchange.getResponseSender().send(body);
         }
     }
 
