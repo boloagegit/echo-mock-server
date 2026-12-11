@@ -9,5 +9,5 @@ public interface AccountPermissionRepository extends JpaRepository<AccountPermis
 
     List<AccountPermission> findByUsernameKey(String usernameKey);
 
-    List<AccountPermission> findAllByOrderByUsernameKeyAscPermissionAsc();
+    List<AccountPermission> findAllByOrderByUsernameAscPermissionAsc();
 }

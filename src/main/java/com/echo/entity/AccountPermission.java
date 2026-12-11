@@ -28,12 +28,15 @@ public class AccountPermission {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    /** User name as the administrator entered it. */
+    /** Exact user name; matched in Java, so database collation never widens a grant. */
     @Column(nullable = false, length = 100)
     private String username;
 
-    /** User name used for matching; exact, case- and whitespace-sensitive, like built-in accounts. */
-    @Column(name = "username_key", nullable = false, length = 100)
+    /**
+     * SHA-256 hex of the exact user name, used for lookups and the unique constraint so both stay
+     * case- and whitespace-sensitive on every database.
+     */
+    @Column(name = "username_key", nullable = false, length = 64)
     private String usernameKey;
 
     /** Where the account signs in: a grant only applies to sign-ins from the same source. */

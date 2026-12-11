@@ -25,7 +25,7 @@ class AccountPermissionServiceTest {
 
     @Test
     void anLdapGrantAppliesToLdapSignInsOnly() {
-        when(repository.findByUsernameKey("alice")).thenReturn(List.of(row("alice", Source.LDAP)));
+        when(repository.findByUsernameKey(AccountPermissionService.lookupKey("alice"))).thenReturn(List.of(row("alice", Source.LDAP)));
 
         assertThat(service.allows(ldap("alice"), Permission.BULK_TRANSFER)).isTrue();
         assertThat(service.allows(rememberedLdap("alice"), Permission.BULK_TRANSFER)).isTrue();
@@ -34,7 +34,7 @@ class AccountPermissionServiceTest {
 
     @Test
     void aLocalGrantAppliesToLocalSignInsOnly() {
-        when(repository.findByUsernameKey("vendor")).thenReturn(List.of(row("vendor", Source.LOCAL)));
+        when(repository.findByUsernameKey(AccountPermissionService.lookupKey("vendor"))).thenReturn(List.of(row("vendor", Source.LOCAL)));
 
         assertThat(service.allows(local("vendor"), Permission.BULK_TRANSFER)).isTrue();
         assertThat(service.allows(ldap("vendor"), Permission.BULK_TRANSFER)).isFalse();
@@ -43,8 +43,8 @@ class AccountPermissionServiceTest {
     @Test
     void namesMatchExactly() {
         // The database may compare case- and padding-insensitively; the service must not.
-        when(repository.findByUsernameKey(" vendor")).thenReturn(List.of(row("vendor", Source.LOCAL)));
-        when(repository.findByUsernameKey("Vendor")).thenReturn(List.of(row("vendor", Source.LOCAL)));
+        when(repository.findByUsernameKey(AccountPermissionService.lookupKey(" vendor"))).thenReturn(List.of(row("vendor", Source.LOCAL)));
+        when(repository.findByUsernameKey(AccountPermissionService.lookupKey("Vendor"))).thenReturn(List.of(row("vendor", Source.LOCAL)));
 
         assertThat(service.allows(local(" vendor"), Permission.BULK_TRANSFER)).isFalse();
         assertThat(service.allows(local("Vendor"), Permission.BULK_TRANSFER)).isFalse();
@@ -59,8 +59,16 @@ class AccountPermissionServiceTest {
         assertThat(AccountPermissionService.validUsername("Vendor.Transfer")).isEqualTo("Vendor.Transfer");
     }
 
+    @Test
+    void theStoredKeyIsCaseAndWhitespaceSensitiveWhateverTheCollation() {
+        // Lowercase hex digests: equal only for identical names, even under case-insensitive collations.
+        assertThat(AccountPermissionService.lookupKey("Vendor")).isNotEqualTo(AccountPermissionService.lookupKey("vendor"));
+        assertThat(AccountPermissionService.lookupKey("vendor ")).isNotEqualTo(AccountPermissionService.lookupKey("vendor"));
+        assertThat(AccountPermissionService.lookupKey("vendor")).matches("[0-9a-f]{64}");
+    }
+
     private static AccountPermission row(String name, Source source) {
-        return AccountPermission.builder().username(name).usernameKey(name).source(source)
+        return AccountPermission.builder().username(name).usernameKey(AccountPermissionService.lookupKey(name)).source(source)
                 .permission(Permission.BULK_TRANSFER).build();
     }
 

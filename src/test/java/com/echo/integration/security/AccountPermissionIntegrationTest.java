@@ -131,6 +131,22 @@ class AccountPermissionIntegrationTest extends BaseIntegrationTest {
     }
 
     @Test
+    void differentlyCasedGrantsAreSeparateAndCanBeReplaced() throws Exception {
+        // Exact identities all the way to the unique key: granting "Vendor-Transfer" and then
+        // "vendor-transfer" in the same source must store two grants, not fail on a collation clash.
+        try {
+            assertThat(grant("Vendor-Transfer?source=LDAP", List.of("BULK_TRANSFER")).getStatusCode().value()).isEqualTo(200);
+            assertThat(grant(VENDOR + "?source=LDAP", List.of("BULK_TRANSFER")).getStatusCode().value()).isEqualTo(200);
+            assertThat(grant(VENDOR + "?source=LDAP", List.of("BULK_TRANSFER")).getStatusCode().value()).isEqualTo(200);
+            JsonNode list = mapper.readTree(adminClient().getForEntity("/api/admin/account-permissions", String.class).getBody());
+            assertThat(list.get("grants").findValuesAsText("username")).contains("Vendor-Transfer", VENDOR);
+        } finally {
+            adminClient().exchange("/api/admin/account-permissions/Vendor-Transfer?source=LDAP", HttpMethod.DELETE, null, Void.class);
+            adminClient().exchange("/api/admin/account-permissions/" + VENDOR + "?source=LDAP", HttpMethod.DELETE, null, Void.class);
+        }
+    }
+
+    @Test
     void grantsAreListedForAdministratorsAndCanNameAccountsOutsideTheBuiltInList() throws Exception {
         grant(VENDOR, List.of("BULK_TRANSFER"));
         grant("ldap.only.user?source=LDAP", List.of("BULK_TRANSFER"));
