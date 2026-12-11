@@ -402,8 +402,11 @@ const AccountsPage = {
             <span class="permission-row__hint">{{t('accounts.permissionBulkTransferHint')}}</span>
           </div>
           <div class="account-permissions__actions">
-            <ui-button variant="secondary" size="compact" type="button" @click="closeGrantForm()">{{t('modal.cancel')}}</ui-button>
-            <ui-button variant="primary" size="compact" type="submit"><i class="bi bi-check2" aria-hidden="true"></i>{{t('accounts.grantSubmit')}}</ui-button>
+            <span class="form-label account-permissions__label-spacer" aria-hidden="true">&nbsp;</span>
+            <div class="account-permissions__buttons">
+              <ui-button variant="secondary" size="compact" type="button" @click="closeGrantForm()">{{t('modal.cancel')}}</ui-button>
+              <ui-button variant="primary" size="compact" type="submit"><i class="bi bi-check2" aria-hidden="true"></i>{{t('accounts.grantSubmit')}}</ui-button>
+            </div>
           </div>
         </form>
         <ui-load-state v-if="accounts.permissionsError.value" kind="error" icon="bi-cloud-slash" :title="t('accounts.permissionsLoadFailed')" has-action>
@@ -418,7 +421,7 @@ const AccountsPage = {
           </tr></thead>
           <tbody>
             <tr v-for="g in grants" :key="(g.source || 'LOCAL') + ':' + g.username">
-              <td><span class="record-name__title">{{g.username}}</span> <ui-badge tone="neutral" class="account-permissions__source">{{sourceLabel(g.source)}}</ui-badge></td>
+              <td><span class="account-permissions__who"><span class="record-name__title">{{g.username}}</span><ui-badge tone="neutral" class="account-permissions__source">{{sourceLabel(g.source)}}</ui-badge></span></td>
               <td><ui-badge v-for="p in g.permissions" :key="p" tone="success">{{permissionLabel(p)}}</ui-badge></td>
               <td class="col-granted cell-subtle"><span v-if="g.grantedBy">{{g.grantedBy}}</span><span v-if="g.grantedAt" class="cell-mono" :title="fmtTime(g.grantedAt,false)"> · {{fmtTime(g.grantedAt)}}</span></td>
               <td class="col-actions">
