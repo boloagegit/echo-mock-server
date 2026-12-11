@@ -40,6 +40,9 @@ class BuiltinAccountControllerTest {
     private BuiltinUserService builtinUserService;
 
     @MockitoBean
+    private com.echo.service.AccountPermissionService accountPermissionService;
+
+    @MockitoBean
     @SuppressWarnings("UnusedVariable") // required for Spring context
     private BuiltinUserRepository builtinUserRepository;
 
@@ -220,11 +223,12 @@ class BuiltinAccountControllerTest {
     @Test
     @WithMockUser(roles = "ADMIN")
     void deleteUser_shouldReturn200_onSuccess() throws Exception {
-        doNothing().when(builtinUserService).deleteUser(1L);
+        when(builtinUserService.deleteUser(1L)).thenReturn("vendor");
 
         mockMvc.perform(delete("/api/admin/builtin-users/1")
                         .accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk());
+        verify(accountPermissionService).revokeAll("vendor");
     }
 
     @Test
@@ -237,6 +241,7 @@ class BuiltinAccountControllerTest {
                         .accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("CANNOT_DELETE_ONLY_ADMIN"));
+        verifyNoInteractions(accountPermissionService);
     }
 
     // ========== POST /{id}/reset-password — Reset password ==========

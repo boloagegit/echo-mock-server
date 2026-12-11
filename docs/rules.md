@@ -95,8 +95,9 @@ For JMS rules, `matchKey` is the queue name. `status` is the HTTP status code of
 
 ## Move rules between environments (JSON)
 
-Enable `ECHO_BULK_IMPORT_EXPORT_ENABLED=true` on both servers and sign in as an ADMIN; the data menu
-is hidden for other users, and every bulk import/export endpoint returns 403 for them.
+Enable `ECHO_BULK_IMPORT_EXPORT_ENABLED=true` on both servers and sign in as an ADMIN, or as an account an
+ADMIN granted **Import / export** on the Account Management page; the data menu is hidden for other users,
+and every bulk import/export endpoint returns 403 for them.
 
 On the source **Rules** page, open the data menu and choose **Export rules…**. Pick the scope:
 every rule, the current filter result, or the rules checked with **Batch select**. In the search

@@ -92,8 +92,8 @@ JMS 規則的 `matchKey` 就是佇列名稱；`status` 是 HTTP 回覆的狀態�
 
 ## 跨環境搬移規則（JSON）
 
-兩端啟用 `ECHO_BULK_IMPORT_EXPORT_ENABLED=true`，並以 ADMIN 登入；其他使用者看不到資料選單，
-呼叫任何批次匯入匯出 API 都會得到 403。
+兩端啟用 `ECHO_BULK_IMPORT_EXPORT_ENABLED=true`，並以 ADMIN 登入，或以 ADMIN 在「帳號管理」頁授權「匯入／匯出」的帳號登入；
+其他使用者看不到資料選單，呼叫任何批次匯入匯出 API 都會得到 403。
 
 在來源的「規則」頁資料選單選「匯出規則…」，再選範圍：全部規則、目前篩選結果，
 或以「批次選取」勾選的規則。

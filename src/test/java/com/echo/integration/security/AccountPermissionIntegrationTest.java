@@ -1,0 +1,141 @@
+package com.echo.integration.security;
+
+import com.echo.integration.base.BaseIntegrationTest;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.test.context.TestPropertySource;
+
+import java.util.List;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/** USER accounts granted BULK_TRANSFER can export and import; nothing else becomes available to them. */
+@TestPropertySource(properties = "echo.features.bulk-import-export-enabled=true")
+class AccountPermissionIntegrationTest extends BaseIntegrationTest {
+
+    private static final String VENDOR = "vendor-transfer";
+    private static final String PASSWORD = "vendor-password-1";
+    private static final String PORTABLE = "[{\"exportVersion\":1,\"id\":\"source\",\"protocol\":\"HTTP\","
+            + "\"matchKey\":\"/granted-import\",\"method\":\"GET\",\"responseBody\":\"ok\"}]";
+
+    private final ObjectMapper mapper = new ObjectMapper();
+    private Long vendorId;
+
+    @BeforeEach
+    void createVendor() throws Exception {
+        var created = adminClient().postForEntity("/api/admin/builtin-users",
+                Map.of("username", VENDOR, "password", PASSWORD), String.class);
+        assertThat(created.getStatusCode().is2xxSuccessful()).as(created.getBody()).isTrue();
+        vendorId = mapper.readTree(created.getBody()).get("id").asLong();
+    }
+
+    @AfterEach
+    void deleteVendor() {
+        adminClient().exchange("/api/admin/account-permissions/" + VENDOR, HttpMethod.DELETE, null, Void.class);
+        if (vendorId != null) {
+            adminClient().exchange("/api/admin/builtin-users/" + vendorId, HttpMethod.DELETE, null, String.class);
+        }
+    }
+
+    @Test
+    void withoutAGrantAUserCannotExportOrImport() throws Exception {
+        assertThat(vendor().getForEntity("/api/admin/rules/export", String.class).getStatusCode().value()).isEqualTo(403);
+        assertThat(preview().getStatusCode().value()).isEqualTo(403);
+        assertThat(status().get("canBulkTransfer").asBoolean()).isFalse();
+    }
+
+    @Test
+    void aGrantAllowsExportAndImportAtOnceAndRevokingRemovesItAtOnce() throws Exception {
+        // Upper case on purpose: user names match without regard to case, as LDAP does.
+        var granted = grant("Vendor-Transfer", List.of("BULK_TRANSFER"));
+        assertThat(granted.getStatusCode().value()).isEqualTo(200);
+        assertThat(granted.getBody()).contains("BULK_TRANSFER").contains("\"grantedBy\":\"admin\"");
+
+        assertThat(status().get("canBulkTransfer").asBoolean()).isTrue();
+        assertThat(status().get("isAdmin").asBoolean()).isFalse();
+        assertThat(vendor().getForEntity("/api/admin/rules/export", String.class).getStatusCode().value()).isEqualTo(200);
+        assertThat(vendor().getForEntity("/api/admin/responses/export", String.class).getStatusCode().value()).isEqualTo(200);
+        var preview = preview();
+        assertThat(preview.getStatusCode().value()).as(preview.getBody()).isEqualTo(200);
+        var confirmed = vendor().exchange("/api/admin/rules/import/confirm", HttpMethod.POST,
+                json("{\"rules\":" + PORTABLE + ",\"connectionMappings\":{},\"excludedRows\":[]}"), String.class);
+        assertThat(confirmed.getStatusCode().value()).as(confirmed.getBody()).isEqualTo(200);
+        assertThat(confirmed.getBody()).contains("\"imported\":1");
+
+        // Still ADMIN only: destructive batch operations and permission management.
+        assertThat(vendor().exchange("/api/admin/rules/all", HttpMethod.DELETE, null, String.class)
+                .getStatusCode().value()).isEqualTo(403);
+        assertThat(vendor().getForEntity("/api/admin/account-permissions", String.class).getStatusCode().value()).isEqualTo(403);
+        assertThat(vendor().exchange("/api/admin/account-permissions/" + VENDOR, HttpMethod.PUT,
+                json("{\"permissions\":[\"BULK_TRANSFER\"]}"), String.class).getStatusCode().value()).isEqualTo(403);
+
+        assertThat(grant(VENDOR, List.of()).getStatusCode().value()).isEqualTo(200);
+        assertThat(vendor().getForEntity("/api/admin/rules/export", String.class).getStatusCode().value()).isEqualTo(403);
+        assertThat(status().get("canBulkTransfer").asBoolean()).isFalse();
+    }
+
+    @Test
+    void grantsAreListedForAdministratorsAndCanNameAccountsOutsideTheBuiltInList() throws Exception {
+        grant(VENDOR, List.of("BULK_TRANSFER"));
+        grant("ldap.only.user", List.of("BULK_TRANSFER"));
+        JsonNode list = mapper.readTree(adminClient().getForEntity("/api/admin/account-permissions", String.class).getBody());
+        assertThat(list.get("available").toString()).contains("BULK_TRANSFER");
+        assertThat(list.get("grants").findValuesAsText("username")).contains(VENDOR, "ldap.only.user");
+        adminClient().exchange("/api/admin/account-permissions/ldap.only.user", HttpMethod.DELETE, null, Void.class);
+    }
+
+    @Test
+    void invalidRequestsAreRejected() {
+        assertThat(grant(VENDOR, List.of("EVERYTHING")).getStatusCode().value()).isEqualTo(400);
+        var tooLong = grant("a".repeat(101), List.of("BULK_TRANSFER"));
+        assertThat(tooLong.getStatusCode().value()).isEqualTo(400);
+        assertThat(tooLong.getBody()).contains("INVALID_USERNAME");
+    }
+
+    @Test
+    void deletingTheAccountRevokesItsGrants() throws Exception {
+        grant(VENDOR, List.of("BULK_TRANSFER"));
+        adminClient().exchange("/api/admin/builtin-users/" + vendorId, HttpMethod.DELETE, null, String.class);
+        vendorId = null;
+        JsonNode list = mapper.readTree(adminClient().getForEntity("/api/admin/account-permissions", String.class).getBody());
+        assertThat(list.get("grants").findValuesAsText("username")).doesNotContain(VENDOR);
+    }
+
+    private TestRestTemplate vendor() {
+        return restTemplate.withBasicAuth(VENDOR, PASSWORD);
+    }
+
+    private JsonNode status() throws Exception {
+        return mapper.readTree(vendor().getForEntity("/api/admin/status", String.class).getBody());
+    }
+
+    private ResponseEntity<String> preview() {
+        return vendor().exchange("/api/admin/rules/import/preview", HttpMethod.POST,
+                json("{\"rules\":" + PORTABLE + ",\"connectionMappings\":{},\"excludedRows\":[]}"), String.class);
+    }
+
+    private ResponseEntity<String> grant(String username, List<String> permissions) {
+        try {
+            return adminClient().exchange("/api/admin/account-permissions/" + username, HttpMethod.PUT,
+                    json(mapper.writeValueAsString(Map.of("permissions", permissions))), String.class);
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static HttpEntity<String> json(String body) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        return new HttpEntity<>(body, headers);
+    }
+}

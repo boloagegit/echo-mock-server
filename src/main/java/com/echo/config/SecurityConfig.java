@@ -1,5 +1,13 @@
 package com.echo.config;
 
+import com.echo.entity.AccountPermission;
+import com.echo.service.AccountPermissionService;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.security.authorization.AuthorizationDecision;
+import org.springframework.security.authorization.AuthorizationManager;
+import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import com.echo.entity.BuiltinUser;
 import com.echo.repository.BuiltinUserRepository;
 import org.springframework.beans.factory.annotation.Value;
@@ -55,7 +63,18 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(HttpSecurity http, 
             AuthenticationProvider ldapAuthenticationProvider,
             AuthenticationProvider daoAuthenticationProvider,
-            @Qualifier("rememberMeUserDetailsService") UserDetailsService rememberMeUserDetailsService) throws Exception {
+            @Qualifier("rememberMeUserDetailsService") UserDetailsService rememberMeUserDetailsService,
+            ObjectProvider<AccountPermissionService> accountPermissions) throws Exception {
+        // Test slices without the permission service fall back to ADMIN only.
+        AuthorizationManager<RequestAuthorizationContext> bulkTransfer = (authentication, context) -> {
+            Authentication current = authentication.get();
+            AccountPermissionService service = accountPermissions.getIfAvailable();
+            boolean allowed = current != null && current.isAuthenticated()
+                    && !(current instanceof AnonymousAuthenticationToken)
+                    && (service != null ? service.allows(current, AccountPermission.Permission.BULK_TRANSFER)
+                            : AccountPermissionService.isAdmin(current));
+            return new AuthorizationDecision(allowed);
+        };
         String signingKey = RememberMeSigningKey.resolve(rememberMeKey, rememberMeKeyFile);
         http
             .csrf(AbstractHttpConfigurer::disable)
@@ -93,8 +112,14 @@ public class SecurityConfig {
                 .requestMatchers("/api/admin/issues/**").authenticated()
                 // User can change password by himself - already logged in
                 .requestMatchers("/api/account/change-password").authenticated()
-                // Batch operation only ADMIN (must precede permitAll)
-                // Every bulk transfer path, including single-rule, OpenAPI and response imports, is ADMIN only
+                // Extra per-account permissions are managed by ADMIN only
+                .requestMatchers("/api/admin/account-permissions", "/api/admin/account-permissions/**").hasRole("ADMIN")
+                // Every bulk transfer path, including single-rule, OpenAPI and response imports: ADMIN, or an
+                // account granted BULK_TRANSFER (checked per request, so revoking applies at once)
+                .requestMatchers(HttpMethod.POST, "/api/admin/rules/export").access(bulkTransfer)
+                .requestMatchers(HttpMethod.GET, "/api/admin/rules/export", "/api/admin/responses/export").access(bulkTransfer)
+                .requestMatchers(HttpMethod.POST, "/api/admin/rules/import", "/api/admin/rules/import-batch", "/api/admin/rules/import/preview", "/api/admin/rules/import/confirm", "/api/admin/rules/import-excel", "/api/admin/rules/import-excel/*", "/api/admin/rules/import-openapi/*", "/api/admin/responses/import-batch").access(bulkTransfer)
+                // Batch operation only ADMIN (must precede permitAll); other methods on the transfer paths stay ADMIN
                 .requestMatchers("/api/admin/rules/export", "/api/admin/rules/import", "/api/admin/rules/import-batch", "/api/admin/rules/import/preview", "/api/admin/rules/import/confirm", "/api/admin/rules/import-excel", "/api/admin/rules/import-excel/*", "/api/admin/rules/import-openapi/*", "/api/admin/responses/import-batch", "/api/admin/rules/batch", "/api/admin/rules/batch/*", "/api/admin/rules/tag/*/*/*", "/api/admin/rules/all", "/api/admin/responses/all", "/api/admin/responses/export", "/api/admin/audit/all", "/api/admin/setup").hasRole("ADMIN")
                 // Retrieving all rules/all response contents at one time requires logging in: the amount of data increases with rules and responses, and a large number of calls without logging in may exhaust memory.
                 // The screen uses the pagination and summary open below API

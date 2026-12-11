@@ -39,6 +39,9 @@ class SelfRegistrationTest {
     private BuiltinUserService builtinUserService;
 
     @MockitoBean
+    private com.echo.service.AccountPermissionService accountPermissionService;
+
+    @MockitoBean
     @SuppressWarnings("UnusedVariable") // required for Spring context
     private BuiltinUserRepository builtinUserRepository;
 

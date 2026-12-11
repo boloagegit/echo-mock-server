@@ -1246,7 +1246,21 @@
     "thUpdatedAt": "更新時間",
     "mustChangePassword": "下次登入須修改密碼",
     "resetRequested": "使用者已申請重設密碼。重設後會產生一組臨時密碼，請交給使用者。",
-    "resetRequestedAt": "使用者於 {time} 申請重設密碼。重設後會產生一組臨時密碼，請交給使用者。"
+    "resetRequestedAt": "使用者於 {time} 申請重設密碼。重設後會產生一組臨時密碼，請交給使用者。",
+    "permissionsTitle": "權限",
+    "permissionsAdminHint": "管理員已具備所有權限。",
+    "permissionBulkTransfer": "匯入／匯出",
+    "permissionBulkTransferHint": "不需管理員身分即可匯出、匯入規則與回應。需先開啟批次匯入匯出功能。",
+    "permissionsPanelTitle": "額外權限",
+    "permissionsPanelHint": "可授權給個別帳號，包括不在上方清單中的 LDAP 帳號。變更立即生效，已登入的使用者也一樣。",
+    "grantPermission": "授權帳號",
+    "grantUsernamePlaceholder": "例如 alice",
+    "grantUsernameHelp": "內建帳號或 LDAP 帳號名稱。",
+    "grantSubmit": "授權",
+    "thGranted": "授權者",
+    "revokePermissions": "撤銷",
+    "permissionsEmpty": "目前沒有帳號具備額外權限。",
+    "permissionsLoadFailed": "無法載入權限"
   },
   "modal": {
     "editResponse": "編輯回應內容",
@@ -1684,7 +1698,9 @@
     "enableAccount": "啟用帳號",
     "enableAccountMsg": "確定要啟用此帳號？",
     "disableAccount": "停用帳號",
-    "disableAccountMsg": "確定要停用此帳號？"
+    "disableAccountMsg": "確定要停用此帳號？",
+    "revokePermissionsTitle": "撤銷權限？",
+    "revokePermissionsMsg": "{username} 將無法再匯出或匯入，立即生效。"
   },
   "toast": {
     "loginRequired": "請先登入後再操作",
@@ -1769,7 +1785,11 @@
     "ruleEnabledNamed": "已啟用「{name}」",
     "ruleDisabledNamed": "已停用「{name}」",
     "responseConflict": "這個回應剛被別人改過，所以這次沒有儲存。請重新開啟，確認最新內容後再修改。",
-    "permissionDenied": "需要管理員權限才能執行此操作"
+    "permissionDenied": "需要管理員權限才能執行此操作",
+    "permissionsSaved": "權限已儲存",
+    "permissionsRevoked": "權限已撤銷",
+    "permissionsSaveFailed": "無法儲存權限",
+    "permissionUsernameInvalid": "請輸入 100 字以內、不含空白的帳號名稱。"
   },
   "validation": {
     "matchKeyRequired": "請輸入匹配鍵",

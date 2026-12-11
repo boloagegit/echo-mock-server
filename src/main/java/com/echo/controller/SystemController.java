@@ -1,5 +1,8 @@
 package com.echo.controller;
 
+import com.echo.service.AccountPermissionService;
+import com.echo.entity.AccountPermission;
+import org.springframework.security.core.context.SecurityContextHolder;
 import com.echo.agent.AgentRegistry;
 import com.echo.config.CacheConfig;
 import com.echo.dto.AgentStatusDto;
@@ -64,6 +67,7 @@ public class SystemController {
     private final CacheManager cacheManager;
     private final IssueReportService issueReportService;
     private final BuildInfoService buildInfoService;
+    private final Optional<AccountPermissionService> accountPermissionService;
 
     @Value("${echo.ldap.enabled:false}")
     private boolean ldapEnabled;
@@ -181,6 +185,11 @@ public class SystemController {
         status.put("isAdmin", loggedIn && user.getAuthorities().stream()
                 .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN")));
         status.put("username", loggedIn ? user.getUsername() : null);
+        // Export/import menus: ADMIN, or a USER account an administrator granted bulk transfer to.
+        var authentication = SecurityContextHolder.getContext().getAuthentication();
+        status.put("canBulkTransfer", loggedIn && accountPermissionService
+                .map(service -> service.allows(authentication, AccountPermission.Permission.BULK_TRANSFER))
+                .orElse(Boolean.TRUE.equals(status.get("isAdmin"))));
 
         // Built-in account information
         if (loggedIn) {

@@ -141,6 +141,7 @@ Concurrent callers waiting for the same cold lookup share its success or origina
 | Role | Permissions |
 |------|-------------|
 | ADMIN | System settings, batch operations (export/import/delete all), account management |
+| USER with **Import / export** | Everything a USER can do, plus export and import (see below) |
 | USER | Manage mock rules, view statistics and logs, change own password |
 | Guest | Read-only browsing of rules, responses, statistics, audit logs (no login required) |
 
@@ -153,6 +154,19 @@ ADMIN can manage built-in accounts via the admin UI:
 - Users can change their own password (`PUT /api/account/change-password`)
 - Forgot password request (public endpoint, rate-limited)
 - Self-registration (requires `echo.builtin-account.self-registration=true`)
+
+### Extra permissions per account
+
+ADMIN can let individual USER accounts export and import without making them administrators. On the
+**Account Management** page, turn on **Import / export** in a built-in account's details, or use
+**Extra permissions → Grant to an account** for any user name, including LDAP accounts that have no
+built-in account. User names match without regard to case.
+
+- The account can use every export and import in the rules and responses data menus (JSON, Excel and
+  OpenAPI). Bulk import/export must still be enabled (`ECHO_BULK_IMPORT_EXPORT_ENABLED=true`).
+- Deleting all rules or responses, batch operations, connection settings and account management stay ADMIN only.
+- Grants are checked on every request: granting or revoking applies immediately, also to accounts that
+  are already signed in. Deleting a built-in account removes its grants.
 
 ## Remember-me key storage
 
