@@ -1594,6 +1594,8 @@
     "importBlockedRows": "{count} checked rules have problems",
     "importNoRules": "The file contains no rules to import.",
     "importExcelParseFailed": "Unable to read the Excel file. Check that it follows the template.",
+    "importFileTooLarge": "The file is larger than the {max} import limit. Split it into smaller files, or ask an administrator to raise the limit (ECHO_IMPORT_MAX_JSON_SIZE for JSON, ECHO_IMPORT_MAX_FILE_SIZE for Excel/OpenAPI).",
+    "importFileTooLargeUnknown": "The file is larger than the server's import limit. Split it into smaller files, or ask an administrator to raise the limit.",
     "importOpenApiParseFailed": "Unable to parse the OpenAPI specification. {detail}",
     "importProblemWithDetail": "{reason}: {detail}",
     "importDetailMatchKeyRequired": "the path or queue name is missing",

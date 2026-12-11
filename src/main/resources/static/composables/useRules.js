@@ -367,6 +367,23 @@ const useRules = (deps) => {
     const importStep = ref('file');
     const importSourceInfo = ref({ title: '', version: '' });
     let importRulesDraft = null;
+    /** The draft's rules as encoded JSON, built once: every revalidation resends them unchanged. */
+    let importRulesBody = null;
+    const encodeImportRules = rules => {
+        const json = JSON.stringify(rules);
+        return typeof Blob === 'function' ? new Blob([json], { type: 'application/json' }) : json;
+    };
+    /**
+     * Request body for preview/confirm. The rules part is reused as-is, so a large file (2000 rules can
+     * be tens of MB) is not stringified and UTF-8 encoded again on the main thread for each checkbox.
+     */
+    const importRequestBody = (connectionMappings, excludedRows) => {
+        if (!importRulesBody) { importRulesBody = encodeImportRules(importRulesDraft); }
+        const tail = `,"connectionMappings":${JSON.stringify(connectionMappings || {})},"excludedRows":${JSON.stringify(excludedRows || [])}}`;
+        return typeof importRulesBody === 'string'
+            ? `{"rules":${importRulesBody}${tail}`
+            : new Blob(['{"rules":', importRulesBody, tail], { type: 'application/json' });
+    };
     /** Bumped for every preview request and reset, so a late reply cannot restore a discarded preview. */
     let importPreviewSequence = 0;
     const resetImportPreview = () => {
@@ -377,6 +394,7 @@ const useRules = (deps) => {
         importStep.value = 'file';
         importSourceInfo.value = { title: '', version: '' };
         importRulesDraft = null;
+        importRulesBody = null;
     };
     const setImportConnectionMapping = ({ key, selection }) => {
         importConnectionMappings.value = { ...importConnectionMappings.value, [key]: selection };
@@ -460,6 +478,7 @@ const useRules = (deps) => {
         const r = await apiCall(url, { method: 'POST', body: formData }, { silent: true });
         if (!r) { throw new Error(t('toast.networkError')); }
         const d = await r.json().catch(() => ({}));
+        if (r.status === 413) { throw new Error(importTooLargeMessage(d, t)); }
         if (!r.ok || (importFormat.value === 'openapi' && !d.success)) {
             throw new Error(importFormat.value === 'openapi'
                 ? t('modal.importOpenApiParseFailed', { detail: (d.errors && d.errors[0]) || d.error || '' })
@@ -473,13 +492,14 @@ const useRules = (deps) => {
         const sequence = ++importPreviewSequence;
         const excludedRows = importExcluded.value;
         const r = await apiCall('/api/admin/rules/import/preview', {
-            method: 'POST', body: JSON.stringify({ rules: importRulesDraft, connectionMappings: {}, excludedRows })
+            method: 'POST', body: importRequestBody({}, excludedRows)
         }, { silent: true });
         const d = r ? await r.json().catch(() => ({})) : {};
         // A newer selection already asked again; this answer describes an outdated one.
         if (sequence !== importPreviewSequence) { return false; }
         if (!r || !r.ok) {
-            deps.loading.value.importError = r ? (d.error || t('modal.importRequestFailed')) : t('toast.networkError');
+            deps.loading.value.importError = !r ? t('toast.networkError')
+                : r.status === 413 ? importTooLargeMessage(d, t) : (d.error || t('modal.importRequestFailed'));
             return false;
         }
         applyImportPreview(d, previousMappings);
@@ -512,7 +532,7 @@ const useRules = (deps) => {
         let r;
         try {
             r = await apiCall('/api/admin/rules/import/confirm', {
-                method: 'POST', body: JSON.stringify({ rules: importRulesDraft, connectionMappings, excludedRows: importExcluded.value })
+                method: 'POST', body: importRequestBody(connectionMappings, importExcluded.value)
             }, { silent: true });
         } catch { r = null; }
         const d = r ? await r.json().catch(() => ({})) : {};
@@ -523,6 +543,8 @@ const useRules = (deps) => {
             importFileName.value = '';
             showToast(t('toast.importSuccess', {count: d.imported}), 'success');
             await refreshAfterImport();
+        } else if (r && r.status === 413) {
+            deps.loading.value.importError = importTooLargeMessage(d, t);
         } else if (r && r.status < 500) {
             const errors = d.errors || [];
             if (errors.some(item => item.code === 'CONNECTION_SELECTION_REQUIRED')) {
@@ -553,6 +575,7 @@ const useRules = (deps) => {
         try {
             if (!importPreview.value) {
                 importRulesDraft = await readImportRules();
+                importRulesBody = null;
                 if (!importRulesDraft.length) {
                     deps.loading.value.importError = t('modal.importNoRules');
                     importRulesDraft = null;

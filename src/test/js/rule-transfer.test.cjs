@@ -12,23 +12,24 @@ function response(body, status = 200) {
   return { ok: status >= 200 && status < 300, status, json: async () => body, clone() { return this; } };
 }
 function fixture(respond) {
-  const calls = [], toasts = [], storage = new Map();
+  const calls = [], toasts = [], storage = new Map(), loading = { value: {} };
   const context = { console: { warn() {} }, window: {}, document: {}, navigator: {}, setTimeout, clearTimeout,
-    URLSearchParams, AbortController, File: ImportFile,
+    URLSearchParams, AbortController, File: ImportFile, Blob,
     localStorage: { getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v) },
     Vue: { ref: value => ({ value }), computed: fn => ({ get value() { return fn(); } }), watch() {} },
     fetch: async (url, options) => {
-      const payload = typeof options?.body === 'string' ? JSON.parse(options.body) : null;
+      const body = options?.body instanceof Blob ? await options.body.text() : options?.body;
+      const payload = typeof body === 'string' ? JSON.parse(body) : null;
       calls.push({ url, payload });
       return await respond(url, payload) || response({ results: [], totalElements: 0, totalPages: 0 });
     }
   };
   vm.runInNewContext(['utils.js', 'composables/useRules.js', 'components/ImportModal.js']
-    .map(file => fs.readFileSync(path.join(root, file), 'utf8')).join('\n') + '\nthis.useRules=useRules;this.ImportModal=ImportModal;', context);
+    .map(file => fs.readFileSync(path.join(root, file), 'utf8')).join('\n') + '\nthis.useRules=useRules;this.ImportModal=ImportModal;this.importTooLargeMessage=importTooLargeMessage;', context);
   const rules = context.useRules({ showToast: (...args) => toasts.push(args), showConfirm: async () => true,
     t: key => key, requireLogin: async () => true, login() {}, isLoggedIn: { value: true },
-    loading: { value: {} }, page: { value: 'rules' }, httpLabel: { value: 'HTTP' }, jmsLabel: { value: 'JMS' } });
-  return { rules, calls, toasts, context };
+    loading, page: { value: 'rules' }, httpLabel: { value: 'HTTP' }, jmsLabel: { value: 'JMS' } });
+  return { rules, calls, toasts, context, loading };
 }
 const portable = [{ id: 'source-id', protocol: 'HTTP', exportVersion: 1, matchKey: '/source', responseBody: 'source' }];
 const row = (number, extra = {}) => ({ row: number, protocol: 'HTTP', method: 'GET', matchKey: '/source', enabled: true,
@@ -91,6 +92,37 @@ test('unchecking a row asks the server again so problems that depended on it cle
   assert.equal(f.rules.importStep.value, 'review');
 });
 
+test('revalidation and confirmation reuse the rules encoded for the first preview', async () => {
+  const f = fixture(async url => url.endsWith('/preview') ? response({ ...preview, total: 2, rows: [row(1), row(2)] })
+    : url.endsWith('/confirm') ? response({ imported: 1, responsesCreated: 1, rules: [] }) : null);
+  const encoded = [];
+  f.context.Blob = class extends Blob {
+    constructor(parts, options) { super(parts, options); if (parts.length === 1) encoded.push(parts[0]); }
+  };
+  f.rules.handleImportFile(new ImportFile('rules.json', [portable[0], { ...portable[0], id: 'second' }]));
+  await f.rules.doImport();
+  await f.rules.toggleImportRow(1);
+  await f.rules.doImport();
+  const posts = f.calls.filter(call => /\/(preview|confirm)$/.test(call.url));
+  assert.equal(posts.length, 3);
+  assert.equal(encoded.length, 1);
+  for (const post of posts) { assert.deepEqual(post.payload.rules.map(rule => rule.id), ['source-id', 'second']); }
+  assert.deepEqual([...posts[2].payload.excludedRows], [1]);
+});
+
+test('an import above the server limit names the limit instead of a generic failure', async () => {
+  const f = fixture(async url => url.endsWith('/preview')
+    ? response({ code: 'IMPORT_TOO_LARGE', maxBytes: 33554432 }, 413) : null);
+  const messages = [];
+  f.rules.handleImportFile(new ImportFile('rules.json', portable));
+  await f.rules.doImport();
+  assert.equal(f.loading.value.importError, 'modal.importFileTooLarge');
+  messages.push(f.context.importTooLargeMessage({ maxBytes: 33554432 }, (key, params) => `${key}:${params.max}`));
+  messages.push(f.context.importTooLargeMessage({}, key => key));
+  assert.equal(f.rules.importPreview.value, null);
+  assert.deepEqual(messages, ['modal.importFileTooLarge:32 MB', 'modal.importFileTooLargeUnknown']);
+});
+
 test('forwarding rules go through the connection step and confirmation sends the chosen destination once', async () => {
   let release;
   const f = fixture(async url => {
@@ -104,7 +136,8 @@ test('forwarding rules go through the connection step and confirmation sends the
   assert.equal(confirmations(f).length, 0);
   f.rules.setImportConnectionMapping({ key: 'HTTP:CONNECTION:1', selection: 'HTTP:CONNECTION:9:0' });
   const first = f.rules.doImport(); const second = f.rules.doImport();
-  await Promise.resolve(); release(); await Promise.all([first, second]);
+  while (!release) { await new Promise(resolve => setImmediate(resolve)); }
+  release(); await Promise.all([first, second]);
   assert.equal(confirmations(f).length, 1);
   assert.deepEqual({ ...confirmations(f)[0].payload.connectionMappings }, { 'HTTP:CONNECTION:1': 'HTTP:CONNECTION:9:0' });
   assert.equal(f.rules.importPreview.value, null);

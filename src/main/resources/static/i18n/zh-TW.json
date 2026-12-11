@@ -1594,6 +1594,8 @@
     "importBlockedRows": "{count} 條勾選的規則有問題",
     "importNoRules": "檔案中沒有可匯入的規則。",
     "importExcelParseFailed": "無法讀取 Excel 檔案，請確認使用範本格式。",
+    "importFileTooLarge": "檔案超過 {max} 的匯入上限。請拆成較小的檔案，或請管理員調高上限（JSON 為 ECHO_IMPORT_MAX_JSON_SIZE，Excel／OpenAPI 為 ECHO_IMPORT_MAX_FILE_SIZE）。",
+    "importFileTooLargeUnknown": "檔案超過伺服器的匯入上限。請拆成較小的檔案，或請管理員調高上限。",
     "importOpenApiParseFailed": "無法解析 OpenAPI 規格。{detail}",
     "importProblemWithDetail": "{reason}：{detail}",
     "importDetailMatchKeyRequired": "缺少路徑或佇列名稱",

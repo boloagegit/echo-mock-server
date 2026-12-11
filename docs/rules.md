@@ -107,7 +107,8 @@ protocol whose stored rules you want to export on the source.
 
 On the destination, choose **Import rules…**. The dialog keeps one size through three steps:
 
-1. **Choose file** — JSON, Excel or OpenAPI. Nothing is written yet.
+1. **Choose file** — JSON, Excel or OpenAPI. Nothing is written yet. JSON files up to 32 MB and Excel/OpenAPI files up to 10 MB are accepted by default, enough for a
+   typical 2000-rule file; see [Import size limits](install.md#import-size-limits).
 2. **Review rules** — every rule in the file is listed with its row number. Rules whose protocol,
    host, method, path and conditions match an existing rule are flagged and start unchecked;
    checking one creates another copy, it never overwrites. Rules that cannot be imported are
