@@ -1246,7 +1246,25 @@
     "thUpdatedAt": "Updated",
     "mustChangePassword": "Must change at next sign-in",
     "resetRequested": "This user asked for a password reset. Resetting creates a temporary password to hand over.",
-    "resetRequestedAt": "This user asked for a password reset at {time}. Resetting creates a temporary password to hand over."
+    "resetRequestedAt": "This user asked for a password reset at {time}. Resetting creates a temporary password to hand over.",
+    "permissionsTitle": "Permissions",
+    "permissionsAdminHint": "Administrators already have every permission.",
+    "permissionBulkTransfer": "Import / export",
+    "permissionBulkTransferHint": "Can export and import rules and responses without being an administrator. Requires bulk import/export to be enabled.",
+    "permissionsPanelTitle": "Extra permissions",
+    "permissionsPanelHint": "Grant permissions to individual accounts, including LDAP accounts that are not in the list above. A grant is tied to the account's source, so a local account with the same name as an LDAP account never receives its permissions. Changes apply immediately, even to signed-in users.",
+    "grantPermission": "Grant to an account",
+    "grantUsernamePlaceholder": "e.g. alice",
+    "grantSource": "Account source",
+    "grantSourceHelp": "Applies only to sign-ins from this source.",
+    "sourceLdap": "LDAP",
+    "sourceLocal": "Local account",
+    "grantUsernameHelp": "The exact user name, including upper and lower case.",
+    "grantSubmit": "Grant",
+    "thGranted": "Granted by",
+    "revokePermissions": "Revoke",
+    "permissionsEmpty": "No account has extra permissions.",
+    "permissionsLoadFailed": "Could not load permissions"
   },
   "modal": {
     "editResponse": "Edit Response",
@@ -1684,7 +1702,9 @@
     "enableAccount": "Enable Account",
     "enableAccountMsg": "Are you sure you want to enable this account?",
     "disableAccount": "Disable Account",
-    "disableAccountMsg": "Are you sure you want to disable this account?"
+    "disableAccountMsg": "Are you sure you want to disable this account?",
+    "revokePermissionsTitle": "Revoke permissions?",
+    "revokePermissionsMsg": "{username} will no longer be able to export or import. This applies immediately."
   },
   "toast": {
     "loginRequired": "Please login first",
@@ -1769,7 +1789,11 @@
     "ruleEnabledNamed": "Enabled “{name}”",
     "ruleDisabledNamed": "Disabled “{name}”",
     "responseConflict": "This response was just changed by someone else, so your changes were not saved. Reopen it to see the latest version before editing.",
-    "permissionDenied": "This action requires administrator permission"
+    "permissionDenied": "This action requires administrator permission",
+    "permissionsSaved": "Permissions saved",
+    "permissionsRevoked": "Permissions revoked",
+    "permissionsSaveFailed": "Could not save permissions",
+    "permissionUsernameInvalid": "Enter a user name of up to 100 characters without spaces."
   },
   "validation": {
     "matchKeyRequired": "Please enter a Match Key",

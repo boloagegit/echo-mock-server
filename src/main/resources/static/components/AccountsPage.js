@@ -22,9 +22,23 @@ const AccountsPage = {
       passwordCopied: false,
       previousFocus: null,
       inertSiblings: [],
+      grantFormOpen: false,
+      grantUsername: '',
+      grantSource: 'LDAP',
+      grantAttempted: false,
     };
   },
   computed: {
+    grants() {
+      return this.accounts.permissionGrants.value;
+    },
+    selectedCanTransfer() {
+      return !!this.selectedAccount && this.accounts.permissionsOf(this.selectedAccount.username).includes('BULK_TRANSFER');
+    },
+    grantUsernameInvalid() {
+      const name = this.grantUsername.trim();
+      return !name || name.length > 100 || /\s/.test(name);
+    },
     list() {
       return this.accounts.filteredAccounts.value;
     },
@@ -89,8 +103,55 @@ const AccountsPage = {
   beforeUnmount() {
     restoreOverlaySiblings(this.inertSiblings);
   },
+  mounted() {
+    this.accounts.loadPermissions();
+  },
   methods: {
     fmtTime,
+    refreshAll() {
+      this.accounts.loadAccounts();
+      this.accounts.loadPermissions();
+    },
+    hasTransfer(account) {
+      return this.accounts.permissionsOf(account.username).includes('BULK_TRANSFER');
+    },
+    sourceLabel(source) {
+      return source === 'LDAP' ? this.t('accounts.sourceLdap') : this.t('accounts.sourceLocal');
+    },
+    permissionLabel(permission) {
+      return permission === 'BULK_TRANSFER' ? this.t('accounts.permissionBulkTransfer') : permission;
+    },
+    toggleTransfer(account) {
+      const granted = this.hasTransfer(account);
+      const others = this.accounts.permissionsOf(account.username).filter(p => p !== 'BULK_TRANSFER');
+      this.accounts.savePermissions(account.username, granted ? others : [...others, 'BULK_TRANSFER']);
+    },
+    openGrantForm() {
+      this.grantFormOpen = true;
+      this.grantUsername = '';
+      this.grantSource = 'LDAP';
+      this.grantAttempted = false;
+      this.$nextTick(() => this.$refs.grantUsernameInput?.focus());
+    },
+    closeGrantForm() {
+      this.grantFormOpen = false;
+    },
+    async submitGrant() {
+      this.grantAttempted = true;
+      if (this.grantUsernameInvalid) { this.$refs.grantUsernameInput?.focus(); return; }
+      const username = this.grantUsername.trim();
+      const source = this.grantSource;
+      const others = this.accounts.permissionsOf(username, source).filter(p => p !== 'BULK_TRANSFER');
+      if (await this.accounts.savePermissions(username, [...others, 'BULK_TRANSFER'], null, source)) { this.grantFormOpen = false; }
+    },
+    revokeGrant(grant) {
+      this.accounts.savePermissions(grant.username, [], {
+        title: this.t('confirm.revokePermissionsTitle'),
+        message: this.t('confirm.revokePermissionsMsg', { username: grant.username }),
+        confirmText: this.t('accounts.revokePermissions'),
+        danger: true,
+      }, grant.source || 'LOCAL');
+    },
     roleLabel(role) {
       return role === 'ROLE_ADMIN' ? this.t('accounts.roleAdmin') : this.t('accounts.roleUser');
     },
@@ -217,7 +278,7 @@ const AccountsPage = {
           <span class="page-count">{{accounts.accountTotalElements.value}}</span>
         </div>
         <div class="page-actions">
-          <ui-button variant="secondary" @click="accounts.loadAccounts()" :disabled="loading.accounts"><i class="bi bi-arrow-clockwise" :class="{'spin':loading.accounts}" aria-hidden="true"></i>{{t('accounts.refresh')}}</ui-button>
+          <ui-button variant="secondary" @click="refreshAll()" :disabled="loading.accounts"><i class="bi bi-arrow-clockwise" :class="{'spin':loading.accounts}" aria-hidden="true"></i>{{t('accounts.refresh')}}</ui-button>
           <ui-button variant="primary" @click="openCreateModal()"><i class="bi bi-plus-lg" aria-hidden="true"></i>{{t('accounts.addAccount')}}</ui-button>
         </div>
       </div>
@@ -269,6 +330,7 @@ const AccountsPage = {
                   <span class="account-name">
                     <span class="account-avatar" aria-hidden="true">{{initial(a)}}</span>
                     <span class="record-name__title">{{a.username}}</span>
+                    <ui-badge v-if="a.role!=='ROLE_ADMIN' && hasTransfer(a)" tone="success" class="account-flag account-flag--permission" :title="t('accounts.permissionBulkTransferHint')"><i class="bi bi-arrow-left-right" aria-hidden="true"></i>{{t('accounts.permissionBulkTransfer')}}</ui-badge>
                     <ui-badge v-if="a.passwordResetRequested" tone="warning" class="account-flag"><i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>{{t('accounts.forgotPasswordBadge')}}</ui-badge>
                   </span>
                 </td>
@@ -310,6 +372,67 @@ const AccountsPage = {
         </workspace-pagination>
       </div>
 
+      <section class="card account-permissions" aria-labelledby="accountPermissionsTitle">
+        <div class="account-permissions__header">
+          <div class="account-permissions__heading">
+            <h2 id="accountPermissionsTitle" class="account-permissions__title">{{t('accounts.permissionsPanelTitle')}}</h2>
+            <p class="account-permissions__hint">{{t('accounts.permissionsPanelHint')}}</p>
+          </div>
+          <ui-button v-if="!grantFormOpen" variant="secondary" size="compact" @click="openGrantForm()"><i class="bi bi-person-plus" aria-hidden="true"></i>{{t('accounts.grantPermission')}}</ui-button>
+        </div>
+        <form v-if="grantFormOpen" class="account-permissions__form" novalidate @submit.prevent="submitGrant()" @keydown.esc="closeGrantForm()">
+          <div class="account-permissions__field">
+            <label for="grantUsername" class="form-label">{{t('accounts.thUsername')}}</label>
+            <input id="grantUsername" ref="grantUsernameInput" v-model="grantUsername" class="form-control" maxlength="100"
+              autocomplete="off" spellcheck="false" :placeholder="t('accounts.grantUsernamePlaceholder')"
+              :aria-invalid="grantAttempted && grantUsernameInvalid ? 'true' : 'false'" aria-describedby="grantUsernameHelp">
+            <span id="grantUsernameHelp" class="form-help" :class="{'is-error': grantAttempted && grantUsernameInvalid}">
+              {{grantAttempted && grantUsernameInvalid ? t('toast.permissionUsernameInvalid') : t('accounts.grantUsernameHelp')}}</span>
+          </div>
+          <div class="account-permissions__field account-permissions__field--source">
+            <label for="grantSource" class="form-label">{{t('accounts.grantSource')}}</label>
+            <select id="grantSource" v-model="grantSource" class="form-control" aria-describedby="grantSourceHelp">
+              <option value="LDAP">{{t('accounts.sourceLdap')}}</option>
+              <option value="LOCAL">{{t('accounts.sourceLocal')}}</option>
+            </select>
+            <span id="grantSourceHelp" class="form-help">{{t('accounts.grantSourceHelp')}}</span>
+          </div>
+          <div class="account-permissions__grant">
+            <span class="permission-row__label">{{t('accounts.permissionBulkTransfer')}}</span>
+            <span class="permission-row__hint">{{t('accounts.permissionBulkTransferHint')}}</span>
+          </div>
+          <div class="account-permissions__actions">
+            <span class="form-label account-permissions__label-spacer" aria-hidden="true">&nbsp;</span>
+            <div class="account-permissions__buttons">
+              <ui-button variant="secondary" size="compact" type="button" @click="closeGrantForm()">{{t('modal.cancel')}}</ui-button>
+              <ui-button variant="primary" size="compact" type="submit"><i class="bi bi-check2" aria-hidden="true"></i>{{t('accounts.grantSubmit')}}</ui-button>
+            </div>
+          </div>
+        </form>
+        <ui-load-state v-if="accounts.permissionsError.value" kind="error" icon="bi-cloud-slash" :title="t('accounts.permissionsLoadFailed')" has-action>
+          <template #action><ui-button variant="secondary" size="compact" @click="accounts.loadPermissions()"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i>{{t('common.retry')}}</ui-button></template>
+        </ui-load-state>
+        <table v-else-if="grants.length" class="data-table account-permissions__table">
+          <thead><tr>
+            <th scope="col">{{t('accounts.thUsername')}}</th>
+            <th scope="col">{{t('accounts.permissionsTitle')}}</th>
+            <th scope="col" class="col-granted">{{t('accounts.thGranted')}}</th>
+            <th scope="col" class="col-actions"><span class="visually-hidden">{{t('accounts.thActions')}}</span></th>
+          </tr></thead>
+          <tbody>
+            <tr v-for="g in grants" :key="(g.source || 'LOCAL') + ':' + g.username">
+              <td><span class="account-permissions__who"><span class="record-name__title">{{g.username}}</span><ui-badge tone="neutral" class="account-permissions__source">{{sourceLabel(g.source)}}</ui-badge></span></td>
+              <td><ui-badge v-for="p in g.permissions" :key="p" tone="success">{{permissionLabel(p)}}</ui-badge></td>
+              <td class="col-granted cell-subtle"><span v-if="g.grantedBy">{{g.grantedBy}}</span><span v-if="g.grantedAt" class="cell-mono" :title="fmtTime(g.grantedAt,false)"> · {{fmtTime(g.grantedAt)}}</span></td>
+              <td class="col-actions">
+                <ui-button variant="quiet" size="compact" icon-only :aria-label="t('accounts.revokePermissions') + ' ' + g.username + ' (' + sourceLabel(g.source) + ')'" :title="t('accounts.revokePermissions')" @click="revokeGrant(g)"><i class="bi bi-x-lg" aria-hidden="true"></i></ui-button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <p v-else-if="!accounts.permissionsLoading.value" class="account-permissions__empty">{{t('accounts.permissionsEmpty')}}</p>
+      </section>
+
       <ui-detail-drawer class="account-detail-drawer" :open="!!selectedAccount" :title="selectedAccount ? selectedAccount.username : ''"
         :subtitle="selectedAccount ? '#' + selectedAccount.id : ''"
         :has-prev="selectedIndex > 0" :has-next="selectedIndex >= 0 && selectedIndex < list.length - 1"
@@ -340,6 +463,17 @@ const AccountsPage = {
               <template v-if="selectedAccount.updatedAt"><dt>{{t('accounts.thUpdatedAt')}}</dt><dd class="detail-mono">{{fmtTime(selectedAccount.updatedAt, false)}}</dd></template>
               <template v-if="selectedAccount.forceChangePassword"><dt>{{t('accounts.password')}}</dt><dd>{{t('accounts.mustChangePassword')}}</dd></template>
             </dl>
+          </ui-detail-section>
+          <ui-detail-section id="account.permissions" :title="t('accounts.permissionsTitle')">
+            <p v-if="selectedAccount.role==='ROLE_ADMIN'" class="detail-hint">{{t('accounts.permissionsAdminHint')}}</p>
+            <div v-else class="permission-row">
+              <div class="permission-row__text">
+                <span class="permission-row__label">{{t('accounts.permissionBulkTransfer')}}</span>
+                <span class="permission-row__hint">{{t('accounts.permissionBulkTransferHint')}}</span>
+              </div>
+              <ui-toggle :checked="selectedCanTransfer" :aria-label="t('accounts.permissionBulkTransfer') + ' ' + selectedAccount.username"
+                @toggle="toggleTransfer(selectedAccount)"></ui-toggle>
+            </div>
           </ui-detail-section>
         </template>
       </ui-detail-drawer>

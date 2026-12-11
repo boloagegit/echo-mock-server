@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+### Added
+- Administrators can grant individual accounts the **Import / export** permission on the Account Management page, so USER accounts (built-in or LDAP) can export and import rules and responses without becoming administrators. Grants are tied to the exact user name and to the account source (local or LDAP), so a look-alike or same-named local account never inherits another account's permission. Grants apply immediately and can be revoked at any time; destructive batch operations stay ADMIN only.
+
 ### Fixed
 - Bulk imports of about 2000 rules work in one step: Excel/OpenAPI uploads now accept up to 10 MB (`ECHO_IMPORT_MAX_FILE_SIZE`, previously 1 MB) and JSON rule and response imports up to 32 MB (`ECHO_IMPORT_MAX_JSON_SIZE`, previously 10 MB). Oversized imports return HTTP 413 `IMPORT_TOO_LARGE` with the limit, and the console names the limit instead of reporting a sign-in failure. Other admin request limits are unchanged.
 - Checking or unchecking rows in a large import review no longer re-encodes the whole file each time; a 30 MB review revalidates in about 0.6 s instead of 2 s.

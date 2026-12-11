@@ -62,7 +62,7 @@ class AdminAgentApiTest {
         SystemController controller = new SystemController(
                 protocolHandlerRegistry, responseService, Optional.empty(), Optional.empty(), requestLogService,
                 Optional.empty(), Optional.empty(), builtinUserRepository, agentRegistry, cacheManager,
-                issueReportService, new com.echo.service.BuildInfoService(Optional.empty()));
+                issueReportService, new com.echo.service.BuildInfoService(Optional.empty()), Optional.empty());
         mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
     }
 

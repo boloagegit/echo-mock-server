@@ -11,7 +11,8 @@ const useAccounts = (deps) => {
         'PASSWORD_TOO_SHORT': 'toast.passwordLengthError',
         'OLD_PASSWORD_INCORRECT': 'toast.oldPasswordIncorrect',
         'CANNOT_DELETE_ONLY_ADMIN': 'toast.cannotDeleteOnlyAdmin',
-        'ACCOUNT_DISABLED': 'login.accountDisabled'
+        'ACCOUNT_DISABLED': 'login.accountDisabled',
+        'INVALID_USERNAME': 'toast.permissionUsernameInvalid'
     };
 
     const accounts = ref([]);
@@ -183,7 +184,61 @@ const useAccounts = (deps) => {
         return null;
     });
 
+    // ==================== Extra per-account permissions ====================
+    // Keyed by user name and identity source (LOCAL or LDAP), so LDAP accounts that are not in the
+    // list above can be granted too, and a local account never claims an LDAP account's grant.
+    const permissionGrants = ref([]);
+    const permissionsLoading = ref(false);
+    const permissionsError = ref(false);
+    const permissionKey = username => String(username || '');
+
+    const loadPermissions = async () => {
+        permissionsLoading.value = true;
+        try {
+            const r = await apiCall('/api/admin/account-permissions', {}, { silent: true });
+            if (r && r.ok) {
+                const data = await r.json();
+                permissionGrants.value = Array.isArray(data.grants) ? data.grants : [];
+                permissionsError.value = false;
+            } else {
+                permissionsError.value = true;
+            }
+        } finally {
+            permissionsLoading.value = false;
+        }
+    };
+
+    const permissionsOf = (username, source = 'LOCAL') => {
+        const key = permissionKey(username);
+        const grant = permissionGrants.value.find(item => permissionKey(item.username) === key
+            && (item.source || 'LOCAL') === source);
+        return grant ? grant.permissions : [];
+    };
+
+    /** Replaces one account's permissions; an empty list removes the account from the grants. */
+    const savePermissions = (username, permissions, confirm, source = 'LOCAL') => inFlight.run('permissions:' + source + ':' + permissionKey(username), async () => {
+        if (!await requireLogin()) { return false; }
+        if (confirm && !await showConfirm(confirm)) { return false; }
+        // The exact name: a padded name is a different account, so the server rejects it rather than
+        // retargeting the grant.
+        const r = await apiCall(`/api/admin/account-permissions/${encodeURIComponent(permissionKey(username))}?source=${encodeURIComponent(source)}`,
+            { method: 'PUT', body: JSON.stringify({ permissions }) }, { silent: true });
+        if (r && r.ok) {
+            showToast(t(permissions.length ? 'toast.permissionsSaved' : 'toast.permissionsRevoked'), 'success');
+            await loadPermissions();
+            return true;
+        }
+        if (r) {
+            showToast(await resolveError(r, 'toast.permissionsSaveFailed'), 'error');
+            if (r.status === 401 || r.status === 403) { login(); }
+        } else {
+            showToast(t('toast.networkError'), 'error');
+        }
+        return false;
+    });
+
     return {
+        permissionGrants, permissionsLoading, permissionsError, loadPermissions, permissionsOf, savePermissions,
         accounts, searchKeyword, roleFilter, enabledFilter, resetFilter,
         accountSort, accountPage, accountPageSize, accountTotalElements, accountTotalPages,
         filteredAccounts, toggleAccountSort, accountSortIcon, clearAccountFilters,

@@ -50,7 +50,7 @@ class SecurityConfigTest {
         when(http.logout(any())).thenReturn(http);
         when(http.build()).thenReturn(null);
 
-        config.securityFilterChain(http, ldapProvider, daoProvider, userDetailsService);
+        config.securityFilterChain(http, ldapProvider, daoProvider, userDetailsService, emptyPermissions());
 
         verify(http, times(2)).authenticationProvider(any());
         verify(http).formLogin(any());
@@ -93,6 +93,9 @@ class SecurityConfigTest {
         var user = config.rememberMeUserDetailsService(service).loadUserByUsername("ldap-user");
         assertThat(user.getUsername()).isEqualTo("ldap-user");
         assertThat(user.getAuthorities()).anyMatch(a -> a.getAuthority().equals("ROLE_USER"));
+        // Marked as LDAP so that grants for LDAP accounts keep applying after a cookie sign-in.
+        assertThat(user.getAuthorities()).anyMatch(a -> a.getAuthority()
+                .equals(com.echo.service.AccountPermissionService.LDAP_IDENTITY_AUTHORITY));
     }
 
     @Test
@@ -196,5 +199,10 @@ class SecurityConfigTest {
         // Should match the builtin password, not the in-memory "secret"
         assertThat(passwordEncoder.matches("builtin-admin-pass", user.getPassword())).isTrue();
         assertThat(passwordEncoder.matches("secret", user.getPassword())).isFalse();
+    }
+
+    @SuppressWarnings("unchecked")
+    private static org.springframework.beans.factory.ObjectProvider<com.echo.service.AccountPermissionService> emptyPermissions() {
+        return mock(org.springframework.beans.factory.ObjectProvider.class);
     }
 }

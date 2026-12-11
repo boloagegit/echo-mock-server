@@ -234,10 +234,11 @@ public class BuiltinUserService {
      * If the account is the only Admin in the system, the deletion will be refused.
      *
      * @param id User ID
+     * @return the deleted account's user name
      * @throws IllegalArgumentException The account does not exist or is unique Admin
      */
     @Transactional
-    public void deleteUser(Long id) {
+    public String deleteUser(Long id) {
         BuiltinUser user = builtinUserRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("USER_NOT_FOUND"));
 
@@ -247,6 +248,7 @@ public class BuiltinUserService {
 
         builtinUserRepository.delete(user);
         log.info("Deleted builtin user: {}", user.getUsername());
+        return user.getUsername();
     }
 
     /**

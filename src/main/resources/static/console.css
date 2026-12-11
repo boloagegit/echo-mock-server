@@ -583,6 +583,53 @@
 @container (max-width: 820px) { .accounts-table .col-created { display: none } }
 @container (max-width: 640px) { .accounts-table .col-login, .accounts-table .col-status { display: none } }
 
+/* Extra per-account permissions: a drawer switch row and a panel under the account list. */
+.permission-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); padding: var(--space-xs) 0 }
+.permission-row__text,
+.account-permissions__grant { display: flex; flex-direction: column; gap: 2px; min-width: 0 }
+.permission-row__label { font-weight: var(--font-weight-medium); color: var(--text) }
+.permission-row__hint { color: var(--muted); font-size: var(--font-xs); line-height: 1.45 }
+.detail-hint { margin: var(--space-xs) 0; color: var(--muted); font-size: var(--font-sm) }
+.account-permissions { margin-top: var(--space-md); padding: var(--space-md) var(--space-lg); display: flex; flex-direction: column; gap: var(--space-md) }
+.account-permissions__header { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-md) }
+.account-permissions__heading { min-width: 0 }
+.account-permissions__title { margin: 0; font-size: var(--font-md, 15px); font-weight: var(--font-weight-semibold); color: var(--text) }
+.account-permissions__hint { margin: 2px 0 0; color: var(--muted); font-size: var(--font-sm); max-width: 72ch }
+.account-permissions__form {
+    display: grid;
+    grid-template-columns: minmax(180px, 280px) minmax(160px, 220px) minmax(0, 1fr) auto;
+    /* Every column starts at the label row, so labels, the permission title and the buttons line up. */
+    align-items: start;
+    gap: var(--space-md);
+    padding: var(--space-md);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface-neutral-soft);
+}
+.account-permissions__field .form-control { width: 100% }
+.account-permissions__field .form-help { display: block; min-height: 1.2em; margin-top: 4px; color: var(--muted); font-size: var(--font-xs) }
+.account-permissions__field .form-help.is-error { color: var(--danger) }
+.account-permissions__field .form-control[aria-invalid="true"] { border-color: var(--danger) }
+.account-permissions__grant .permission-row__label { display: block }
+/* An empty label line puts the buttons on the input row, centred on the inputs. */
+.account-permissions__label-spacer { display: block }
+.account-permissions__buttons { display: flex; align-items: center; gap: var(--space-sm); min-height: 36px }
+.account-permissions__table .col-granted { width: 240px }
+.account-permissions__table .col-actions { width: 56px; text-align: end }
+.account-permissions__table td { white-space: normal; text-overflow: clip; overflow-wrap: anywhere }
+.account-permissions__table .ui-badge + .ui-badge { margin-inline-start: 4px }
+/* Name and source badge; when they wrap, the badge starts at the name's left edge. */
+.account-permissions__who { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-width: 0 }
+.account-permissions__empty { margin: 0; color: var(--muted); font-size: var(--font-sm) }
+@container (max-width: 640px) { .accounts-table .account-flag--permission { display: none } }
+@media (max-width: 720px) {
+    .account-permissions { padding: var(--space-md) }
+    .account-permissions__table .col-granted { display: none }
+    .account-permissions__form { grid-template-columns: minmax(0, 1fr) }
+    .account-permissions__label-spacer { display: none }
+    .account-permissions__header { flex-direction: column }
+}
+
 /* A short notice at the top of a drawer, for something the reader should act on. */
 .detail-notice {
     display: flex;

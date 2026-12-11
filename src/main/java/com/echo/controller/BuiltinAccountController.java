@@ -1,5 +1,7 @@
 package com.echo.controller;
 
+import com.echo.service.AccountPermissionService;
+import com.echo.entity.AccountPermission;
 import com.echo.entity.BuiltinUser;
 import com.echo.dto.BuiltinUserPageDto;
 import com.echo.dto.BuiltinUserSummaryDto;
@@ -33,6 +35,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 public class BuiltinAccountController {
 
     private final BuiltinUserService builtinUserService;
+    private final AccountPermissionService accountPermissionService;
 
     @Value("${echo.builtin-account.self-registration:false}")
     private boolean selfRegistrationEnabled;
@@ -91,7 +94,11 @@ public class BuiltinAccountController {
 
     @DeleteMapping("/{id}")
     public ResponseEntity<?> deleteUser(@PathVariable Long id) {
-        return handleRequest(() -> { builtinUserService.deleteUser(id); return ResponseEntity.ok().build(); });
+        return handleRequest(() -> {
+            // A later account with the same name must not inherit the deleted account's permissions.
+            accountPermissionService.revokeAll(builtinUserService.deleteUser(id), AccountPermission.Source.LOCAL);
+            return ResponseEntity.ok().build();
+        });
     }
 
     @PostMapping("/{id}/reset-password")

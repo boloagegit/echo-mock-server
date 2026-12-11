@@ -107,7 +107,7 @@ class AdminControllersTest {
         ReflectionTestUtils.setField(ruleEditService, "scenariosEnabled", true);
         system = new SystemController(protocolHandlerRegistry, responseService, Optional.empty(), Optional.empty(),
                 requestLogService, Optional.empty(), Optional.empty(), builtinUserRepository, agentRegistry,
-                cacheManager, issueReportService, new com.echo.service.BuildInfoService(Optional.empty()));
+                cacheManager, issueReportService, new com.echo.service.BuildInfoService(Optional.empty()), Optional.empty());
         ReflectionTestUtils.setField(system, "ldapEnabled", false);
         ReflectionTestUtils.setField(system, "ldapUrl", "");
         ReflectionTestUtils.setField(system, "sessionTimeout", "180d");
