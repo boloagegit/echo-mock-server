@@ -14,11 +14,12 @@ function response(body, status = 200) {
 function fixture(respond) {
   const calls = [], toasts = [], storage = new Map();
   const context = { console: { warn() {} }, window: {}, document: {}, navigator: {}, setTimeout, clearTimeout,
-    URLSearchParams, AbortController, File: ImportFile,
+    URLSearchParams, AbortController, File: ImportFile, Blob,
     localStorage: { getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v) },
     Vue: { ref: value => ({ value }), computed: fn => ({ get value() { return fn(); } }), watch() {} },
     fetch: async (url, options) => {
-      const payload = typeof options?.body === 'string' ? JSON.parse(options.body) : null;
+      const body = options?.body instanceof Blob ? await options.body.text() : options?.body;
+      const payload = typeof body === 'string' ? JSON.parse(body) : null;
       calls.push({ url, payload });
       return await respond(url, payload) || response({ results: [], totalElements: 0, totalPages: 0 });
     }
@@ -91,6 +92,24 @@ test('unchecking a row asks the server again so problems that depended on it cle
   assert.equal(f.rules.importStep.value, 'review');
 });
 
+test('revalidation and confirmation reuse the rules encoded for the first preview', async () => {
+  const f = fixture(async url => url.endsWith('/preview') ? response({ ...preview, total: 2, rows: [row(1), row(2)] })
+    : url.endsWith('/confirm') ? response({ imported: 1, responsesCreated: 1, rules: [] }) : null);
+  const encoded = [];
+  f.context.Blob = class extends Blob {
+    constructor(parts, options) { super(parts, options); if (parts.length === 1) encoded.push(parts[0]); }
+  };
+  f.rules.handleImportFile(new ImportFile('rules.json', [portable[0], { ...portable[0], id: 'second' }]));
+  await f.rules.doImport();
+  await f.rules.toggleImportRow(1);
+  await f.rules.doImport();
+  const posts = f.calls.filter(call => /\/(preview|confirm)$/.test(call.url));
+  assert.equal(posts.length, 3);
+  assert.equal(encoded.length, 1);
+  for (const post of posts) { assert.deepEqual(post.payload.rules.map(rule => rule.id), ['source-id', 'second']); }
+  assert.deepEqual([...posts[2].payload.excludedRows], [1]);
+});
+
 test('forwarding rules go through the connection step and confirmation sends the chosen destination once', async () => {
   let release;
   const f = fixture(async url => {
@@ -104,7 +123,8 @@ test('forwarding rules go through the connection step and confirmation sends the
   assert.equal(confirmations(f).length, 0);
   f.rules.setImportConnectionMapping({ key: 'HTTP:CONNECTION:1', selection: 'HTTP:CONNECTION:9:0' });
   const first = f.rules.doImport(); const second = f.rules.doImport();
-  await Promise.resolve(); release(); await Promise.all([first, second]);
+  while (!release) { await new Promise(resolve => setImmediate(resolve)); }
+  release(); await Promise.all([first, second]);
   assert.equal(confirmations(f).length, 1);
   assert.deepEqual({ ...confirmations(f)[0].payload.connectionMappings }, { 'HTTP:CONNECTION:1': 'HTTP:CONNECTION:9:0' });
   assert.equal(f.rules.importPreview.value, null);

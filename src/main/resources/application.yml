@@ -27,6 +27,14 @@ spring:
         use-last-modified: true
   application:
     name: echo
+  servlet:
+    multipart:
+      # Largest Excel/OpenAPI import upload. Spring's 1MB default rejects many 2000-row sheets.
+      # Larger files are refused with 413 before they are read. JSON rule import is not an upload and is unaffected.
+      max-file-size: ${ECHO_IMPORT_MAX_FILE_SIZE:10MB}
+      # Unlimited here on purpose: Echo caps the request at the file size plus multipart overhead and
+      # answers with an explanation; a request limit set here is enforced by Undertow with an empty 413.
+      max-request-size: -1
   # Background scheduling (cache sync, cleanup, backup) uses Spring Boot's own scheduler thread, separate from the native HTTP timer.
   # More than one thread so that nightly backup does not block cache synchronization every 5 seconds.
   task:
@@ -121,6 +129,10 @@ echo:
     issue-reporting-enabled: ${ECHO_ISSUE_REPORTING_ENABLED:false}      # Issue reporting, disabled by default.
     bulk-import-export-enabled: ${ECHO_BULK_IMPORT_EXPORT_ENABLED:false}  # Bulk import/export, disabled by default.
     scenarios-enabled: ${ECHO_SCENARIOS_ENABLED:false}                    # Scenario state machine, disabled by default.
+  import:
+    # Largest JSON rule import (the whole exported file, sent again when the review is revalidated).
+    # Only the ADMIN import endpoints get this; server.undertow.max-http-post-size (10MB) still guards everything else.
+    max-json-size: ${ECHO_IMPORT_MAX_JSON_SIZE:32MB}
   remember-me:
     key: ${ECHO_REMEMBER_ME_KEY:}  # Explicit shared secret; otherwise load/generate an installation key.
     key-file: ${ECHO_REMEMBER_ME_KEY_FILE:./data/remember-me.key}  # Keep this file across restarts; never commit it.

@@ -788,7 +788,7 @@ class AdminControllersTest {
                 .responseBody(invalidSseBody)
                 .build();
 
-        var errorResponse = new AdminExceptionHandler().handleIllegalArgument(
+        var errorResponse = new AdminExceptionHandler(new org.springframework.boot.autoconfigure.web.servlet.MultipartProperties()).handleIllegalArgument(
                 new IllegalArgumentException("SSE 回應內容必須為 JSON 陣列格式"));
         assertThat(errorResponse.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(errorResponse.getBody().get("error")).contains("SSE 回應內容必須為 JSON 陣列格式");

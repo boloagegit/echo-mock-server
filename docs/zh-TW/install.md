@@ -200,6 +200,22 @@ Windows／PowerShell 可使用 `Invoke-RestMethod http://localhost:8080/actuator
 修改後須重新啟動 Echo。關閉時隱藏導覽入口，直接進入 `#/issues` 會返回規則列表，
 已登入使用者呼叫問題回報 API 會得到 404；不刪除既有資料，開啟後沿用原本權限。
 
+### 匯入大小上限
+
+批次匯入可接受比其他管理請求更大的檔案，一般 2000 筆規則的 JSON 匯出檔或 Excel
+可一次匯入：
+
+| 環境變數 | 預設值 | 適用範圍 |
+|----------|--------|----------|
+| `ECHO_IMPORT_MAX_JSON_SIZE` | `32MB` | JSON 規則匯入的預覽與確認 |
+| `ECHO_IMPORT_MAX_FILE_SIZE` | `10MB` | Excel 與 OpenAPI 上傳 |
+
+數值使用 Spring 大小格式，例如 `20MB`、`512KB`。超過上限的匯入在讀取前就會被拒絕，
+回傳 HTTP 413、代碼 `IMPORT_TOO_LARGE`，並在 `maxBytes` 附上上限；畫面會顯示上限，
+不會再誤報為未登入。其他管理請求維持 `server.undertow.max-http-post-size`（10 MB）
+上限。若 Echo 前面有反向代理，代理的請求大小上限（例如 nginx 的
+`client_max_body_size`）也須放寬到匯入大小。
+
 ### OpenAPI 引用安全模式
 
 OpenAPI 匯入預設維持既有行為。管理員可設定

@@ -224,6 +224,23 @@ the navigation entry is hidden, direct `#/issues` links return to the rule list,
 and authenticated issue API requests return 404. Existing data and enabled-mode
 permissions are unchanged.
 
+### Import size limits
+
+Bulk imports accept files larger than other admin requests, so a typical 2000-rule
+JSON export or Excel sheet can be imported in one step:
+
+| Variable | Default | Applies to |
+|----------|---------|------------|
+| `ECHO_IMPORT_MAX_JSON_SIZE` | `32MB` | JSON rule import preview and confirmation |
+| `ECHO_IMPORT_MAX_FILE_SIZE` | `10MB` | Excel and OpenAPI uploads |
+
+Values use Spring size syntax, such as `20MB` or `512KB`. A larger import is rejected
+before it is read, with HTTP 413 and the code `IMPORT_TOO_LARGE` plus the limit in
+`maxBytes`; the console names the limit instead of reporting a sign-in failure. Other
+admin requests keep the `server.undertow.max-http-post-size` limit (10 MB). If a reverse
+proxy sits in front of Echo, its body limit (for example nginx `client_max_body_size`)
+must also allow the import size.
+
 ### OpenAPI reference safety
 
 OpenAPI imports retain their existing behavior by default. Administrators can opt

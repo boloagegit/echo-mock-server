@@ -1,7 +1,12 @@
 package com.echo.controller;
 
+import com.echo.config.ImportSizeLimitConfiguration;
 import com.echo.service.RuleApplyValidationException;
+import org.springframework.boot.autoconfigure.web.servlet.MultipartProperties;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
@@ -21,6 +26,20 @@ import java.util.Map;
         ScenarioController.class,
 })
 public class AdminExceptionHandler {
+
+    private final long maxUploadBytes;
+
+    public AdminExceptionHandler(MultipartProperties multipartProperties) {
+        this.maxUploadBytes = ImportSizeLimitConfiguration.fileLimitBytes(multipartProperties);
+    }
+
+    /** Uploads without a Content-Length are only caught here, once the multipart limit is hit. */
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<String> handleUploadTooLarge(MaxUploadSizeExceededException e) {
+        return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(ImportSizeLimitConfiguration.body(maxUploadBytes));
+    }
 
     @ExceptionHandler(RuleApplyValidationException.class)
     public ResponseEntity<Map<String, Object>> handleRuleApplyValidation(RuleApplyValidationException e) {
