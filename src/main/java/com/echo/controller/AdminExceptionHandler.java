@@ -2,6 +2,8 @@ package com.echo.controller;
 
 import com.echo.config.ImportSizeLimitConfiguration;
 import com.echo.service.RuleApplyValidationException;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.web.servlet.MultipartProperties;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -28,6 +30,12 @@ import java.util.Map;
 public class AdminExceptionHandler {
 
     private final long maxUploadBytes;
+
+    @Autowired
+    public AdminExceptionHandler(ObjectProvider<MultipartProperties> multipartProperties) {
+        // Test slices without multipart auto-configuration fall back to Spring's defaults.
+        this(multipartProperties.getIfAvailable(MultipartProperties::new));
+    }
 
     public AdminExceptionHandler(MultipartProperties multipartProperties) {
         this.maxUploadBytes = ImportSizeLimitConfiguration.fileLimitBytes(multipartProperties);
