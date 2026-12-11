@@ -24,6 +24,7 @@ const AccountsPage = {
       inertSiblings: [],
       grantFormOpen: false,
       grantUsername: '',
+      grantSource: 'LDAP',
       grantAttempted: false,
     };
   },
@@ -114,6 +115,9 @@ const AccountsPage = {
     hasTransfer(account) {
       return this.accounts.permissionsOf(account.username).includes('BULK_TRANSFER');
     },
+    sourceLabel(source) {
+      return source === 'LDAP' ? this.t('accounts.sourceLdap') : this.t('accounts.sourceLocal');
+    },
     permissionLabel(permission) {
       return permission === 'BULK_TRANSFER' ? this.t('accounts.permissionBulkTransfer') : permission;
     },
@@ -125,6 +129,7 @@ const AccountsPage = {
     openGrantForm() {
       this.grantFormOpen = true;
       this.grantUsername = '';
+      this.grantSource = 'LDAP';
       this.grantAttempted = false;
       this.$nextTick(() => this.$refs.grantUsernameInput?.focus());
     },
@@ -135,8 +140,9 @@ const AccountsPage = {
       this.grantAttempted = true;
       if (this.grantUsernameInvalid) { this.$refs.grantUsernameInput?.focus(); return; }
       const username = this.grantUsername.trim();
-      const others = this.accounts.permissionsOf(username).filter(p => p !== 'BULK_TRANSFER');
-      if (await this.accounts.savePermissions(username, [...others, 'BULK_TRANSFER'])) { this.grantFormOpen = false; }
+      const source = this.grantSource;
+      const others = this.accounts.permissionsOf(username, source).filter(p => p !== 'BULK_TRANSFER');
+      if (await this.accounts.savePermissions(username, [...others, 'BULK_TRANSFER'], null, source)) { this.grantFormOpen = false; }
     },
     revokeGrant(grant) {
       this.accounts.savePermissions(grant.username, [], {
@@ -144,7 +150,7 @@ const AccountsPage = {
         message: this.t('confirm.revokePermissionsMsg', { username: grant.username }),
         confirmText: this.t('accounts.revokePermissions'),
         danger: true,
-      });
+      }, grant.source || 'LOCAL');
     },
     roleLabel(role) {
       return role === 'ROLE_ADMIN' ? this.t('accounts.roleAdmin') : this.t('accounts.roleUser');
@@ -383,6 +389,14 @@ const AccountsPage = {
             <span id="grantUsernameHelp" class="form-help" :class="{'is-error': grantAttempted && grantUsernameInvalid}">
               {{grantAttempted && grantUsernameInvalid ? t('toast.permissionUsernameInvalid') : t('accounts.grantUsernameHelp')}}</span>
           </div>
+          <div class="account-permissions__field account-permissions__field--source">
+            <label for="grantSource" class="form-label">{{t('accounts.grantSource')}}</label>
+            <select id="grantSource" v-model="grantSource" class="form-control" aria-describedby="grantSourceHelp">
+              <option value="LDAP">{{t('accounts.sourceLdap')}}</option>
+              <option value="LOCAL">{{t('accounts.sourceLocal')}}</option>
+            </select>
+            <span id="grantSourceHelp" class="form-help">{{t('accounts.grantSourceHelp')}}</span>
+          </div>
           <div class="account-permissions__grant">
             <span class="permission-row__label">{{t('accounts.permissionBulkTransfer')}}</span>
             <span class="permission-row__hint">{{t('accounts.permissionBulkTransferHint')}}</span>
@@ -403,12 +417,12 @@ const AccountsPage = {
             <th scope="col" class="col-actions"><span class="visually-hidden">{{t('accounts.thActions')}}</span></th>
           </tr></thead>
           <tbody>
-            <tr v-for="g in grants" :key="g.username">
-              <td><span class="record-name__title">{{g.username}}</span></td>
+            <tr v-for="g in grants" :key="(g.source || 'LOCAL') + ':' + g.username">
+              <td><span class="record-name__title">{{g.username}}</span> <ui-badge tone="neutral" class="account-permissions__source">{{sourceLabel(g.source)}}</ui-badge></td>
               <td><ui-badge v-for="p in g.permissions" :key="p" tone="success">{{permissionLabel(p)}}</ui-badge></td>
               <td class="col-granted cell-subtle"><span v-if="g.grantedBy">{{g.grantedBy}}</span><span v-if="g.grantedAt" class="cell-mono" :title="fmtTime(g.grantedAt,false)"> · {{fmtTime(g.grantedAt)}}</span></td>
               <td class="col-actions">
-                <ui-button variant="quiet" size="compact" icon-only :aria-label="t('accounts.revokePermissions') + ' ' + g.username" :title="t('accounts.revokePermissions')" @click="revokeGrant(g)"><i class="bi bi-x-lg" aria-hidden="true"></i></ui-button>
+                <ui-button variant="quiet" size="compact" icon-only :aria-label="t('accounts.revokePermissions') + ' ' + g.username + ' (' + sourceLabel(g.source) + ')'" :title="t('accounts.revokePermissions')" @click="revokeGrant(g)"><i class="bi bi-x-lg" aria-hidden="true"></i></ui-button>
               </td>
             </tr>
           </tbody>

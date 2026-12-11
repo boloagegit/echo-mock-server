@@ -11,12 +11,13 @@ import java.time.LocalDateTime;
 /**
  * An extra permission granted to one account, on top of its role.
  * <p>
- * Keyed by user name, so it applies to built-in and LDAP accounts alike. ADMIN accounts already have
- * every permission; a grant only matters for USER accounts.
+ * Keyed by user name and identity source, so a local account can never claim the grant of an LDAP
+ * account with the same name, or the other way round. ADMIN accounts already have every permission;
+ * a grant only matters for USER accounts.
  */
 @Entity
 @Table(name = "account_permissions", uniqueConstraints =
-    @UniqueConstraint(name = "uk_account_permission", columnNames = {"username_key", "permission"}))
+    @UniqueConstraint(name = "uk_account_permission", columnNames = {"username_key", "source", "permission"}))
 @Data
 @Builder
 @NoArgsConstructor
@@ -31,9 +32,14 @@ public class AccountPermission {
     @Column(nullable = false, length = 100)
     private String username;
 
-    /** Trimmed user name used for matching; exact and case-sensitive, like built-in accounts. */
+    /** User name used for matching; exact, case- and whitespace-sensitive, like built-in accounts. */
     @Column(name = "username_key", nullable = false, length = 100)
     private String usernameKey;
+
+    /** Where the account signs in: a grant only applies to sign-ins from the same source. */
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private Source source;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 40)
@@ -43,6 +49,14 @@ public class AccountPermission {
     private String grantedBy;
 
     private LocalDateTime grantedAt;
+
+    /** Identity source of an account. */
+    public enum Source {
+        /** Built-in or configured local accounts, signed in with a password stored by Echo. */
+        LOCAL,
+        /** Accounts signed in through the LDAP directory. */
+        LDAP
+    }
 
     /** Permissions that can be granted to individual accounts. */
     public enum Permission {

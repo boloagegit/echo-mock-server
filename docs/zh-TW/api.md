@@ -106,8 +106,8 @@
 | POST | /api/admin/builtin-users/register | 自助註冊（公開，需啟用） |
 | PUT | /api/account/change-password | 修改自己的密碼（已登入） |
 | GET | /api/admin/account-permissions | 可授權的權限，以及具額外權限的帳號 (ADMIN) |
-| PUT | /api/admin/account-permissions/{username} | 取代帳號的額外權限，內容 `{"permissions":["BULK_TRANSFER"]}`；空清單代表全部移除 (ADMIN) |
-| DELETE | /api/admin/account-permissions/{username} | 移除帳號的所有額外權限 (ADMIN) |
+| PUT | /api/admin/account-permissions/{username}?source=LOCAL\|LDAP | 取代帳號的額外權限，內容 `{"permissions":["BULK_TRANSFER"]}`；空清單代表全部移除。`source` 預設為 `LOCAL` (ADMIN) |
+| DELETE | /api/admin/account-permissions/{username}?source=LOCAL\|LDAP | 移除該來源帳號的所有額外權限 (ADMIN) |
 
 匯出、匯入 API 接受 ADMIN 帳號與被授權 `BULK_TRANSFER` 的帳號。`GET /api/admin/status` 會回傳目前帳號的 `canBulkTransfer`。
 

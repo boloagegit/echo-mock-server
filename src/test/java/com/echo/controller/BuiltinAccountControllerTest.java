@@ -228,7 +228,7 @@ class BuiltinAccountControllerTest {
         mockMvc.perform(delete("/api/admin/builtin-users/1")
                         .accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk());
-        verify(accountPermissionService).revokeAll("vendor");
+        verify(accountPermissionService).revokeAll("vendor", com.echo.entity.AccountPermission.Source.LOCAL);
     }
 
     @Test

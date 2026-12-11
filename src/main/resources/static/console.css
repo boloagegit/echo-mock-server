@@ -597,7 +597,7 @@
 .account-permissions__hint { margin: 2px 0 0; color: var(--muted); font-size: var(--font-sm); max-width: 72ch }
 .account-permissions__form {
     display: grid;
-    grid-template-columns: minmax(180px, 280px) minmax(0, 1fr) auto;
+    grid-template-columns: minmax(180px, 280px) minmax(160px, 220px) minmax(0, 1fr) auto;
     align-items: end;
     gap: var(--space-md);
     padding: var(--space-md);
@@ -615,6 +615,7 @@
 .account-permissions__table .col-actions { width: 56px; text-align: end }
 .account-permissions__table td { white-space: normal; text-overflow: clip; overflow-wrap: anywhere }
 .account-permissions__table .ui-badge + .ui-badge { margin-inline-start: 4px }
+.account-permissions__source { margin-inline-start: 6px; vertical-align: middle }
 .account-permissions__empty { margin: 0; color: var(--muted); font-size: var(--font-sm) }
 @container (max-width: 640px) { .accounts-table .account-flag--permission { display: none } }
 @media (max-width: 720px) {

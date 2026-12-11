@@ -162,6 +162,11 @@ ADMIN can let individual USER accounts export and import without making them adm
 **Extra permissions → Grant to an account** for any user name, including LDAP accounts that have no
 built-in account. User names must match exactly, including upper and lower case and any spaces.
 
+Each grant is tied to an account source: **LDAP** (signed in through the directory) or **Local
+account** (built-in or configured accounts). A grant only applies to sign-ins from that source, so a
+local account that happens to share an LDAP account's name (for example a self-registered one) never
+receives the LDAP account's permissions. Grants made from a built-in account's details are local.
+
 - The account can use every export and import in the rules and responses data menus (JSON, Excel and
   OpenAPI). Bulk import/export must still be enabled (`ECHO_BULK_IMPORT_EXPORT_ENABLED=true`).
 - Deleting all rules or responses, batch operations, connection settings and account management stay ADMIN only.

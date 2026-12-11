@@ -118,13 +118,36 @@ class AccountPermissionIntegrationTest extends BaseIntegrationTest {
     }
 
     @Test
+    void aGrantForAnLdapAccountDoesNotApplyToALocalAccountWithTheSameName() throws Exception {
+        // A self-registered local account named like an LDAP account signs in through the DAO
+        // provider, so it must not claim the LDAP account's grant.
+        assertThat(grant(VENDOR + "?source=LDAP", List.of("BULK_TRANSFER")).getStatusCode().value()).isEqualTo(200);
+        try {
+            assertThat(vendor().getForEntity("/api/admin/rules/export", String.class).getStatusCode().value()).isEqualTo(403);
+            assertThat(status().get("canBulkTransfer").asBoolean()).isFalse();
+        } finally {
+            adminClient().exchange("/api/admin/account-permissions/" + VENDOR + "?source=LDAP", HttpMethod.DELETE, null, Void.class);
+        }
+    }
+
+    @Test
     void grantsAreListedForAdministratorsAndCanNameAccountsOutsideTheBuiltInList() throws Exception {
         grant(VENDOR, List.of("BULK_TRANSFER"));
-        grant("ldap.only.user", List.of("BULK_TRANSFER"));
+        grant("ldap.only.user?source=LDAP", List.of("BULK_TRANSFER"));
         JsonNode list = mapper.readTree(adminClient().getForEntity("/api/admin/account-permissions", String.class).getBody());
         assertThat(list.get("available").toString()).contains("BULK_TRANSFER");
+        assertThat(list.get("sources").toString()).contains("LOCAL", "LDAP");
         assertThat(list.get("grants").findValuesAsText("username")).contains(VENDOR, "ldap.only.user");
-        adminClient().exchange("/api/admin/account-permissions/ldap.only.user", HttpMethod.DELETE, null, Void.class);
+        for (JsonNode grant : list.get("grants")) {
+            if ("ldap.only.user".equals(grant.get("username").asText())) {
+                assertThat(grant.get("source").asText()).isEqualTo("LDAP");
+            } else if (VENDOR.equals(grant.get("username").asText())) {
+                assertThat(grant.get("source").asText()).isEqualTo("LOCAL");
+            }
+        }
+        adminClient().exchange("/api/admin/account-permissions/ldap.only.user?source=LDAP", HttpMethod.DELETE, null, Void.class);
+        JsonNode after = mapper.readTree(adminClient().getForEntity("/api/admin/account-permissions", String.class).getBody());
+        assertThat(after.get("grants").findValuesAsText("username")).doesNotContain("ldap.only.user");
     }
 
     @Test
@@ -133,6 +156,9 @@ class AccountPermissionIntegrationTest extends BaseIntegrationTest {
         var tooLong = grant("a".repeat(101), List.of("BULK_TRANSFER"));
         assertThat(tooLong.getStatusCode().value()).isEqualTo(400);
         assertThat(tooLong.getBody()).contains("INVALID_USERNAME");
+        var unknownSource = grant(VENDOR + "?source=KERBEROS", List.of("BULK_TRANSFER"));
+        assertThat(unknownSource.getStatusCode().value()).isEqualTo(400);
+        assertThat(unknownSource.getBody()).contains("UNKNOWN_SOURCE");
     }
 
     @Test

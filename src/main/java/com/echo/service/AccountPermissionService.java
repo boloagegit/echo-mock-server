@@ -2,11 +2,13 @@ package com.echo.service;
 
 import com.echo.entity.AccountPermission;
 import com.echo.entity.AccountPermission.Permission;
+import com.echo.entity.AccountPermission.Source;
 import com.echo.repository.AccountPermissionRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.ldap.userdetails.LdapUserDetails;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -32,10 +34,17 @@ public class AccountPermissionService {
 
     static final int MAX_USERNAME_LENGTH = 100;
 
+    /**
+     * Authority carried by LDAP identities restored from a remember-me cookie, whose principal is a
+     * placeholder rather than {@link LdapUserDetails}.
+     */
+    public static final String LDAP_IDENTITY_AUTHORITY = "IDENTITY_LDAP";
+
     private final AccountPermissionRepository repository;
 
     /** One account and the permissions granted to it. */
-    public record Grant(String username, List<Permission> permissions, String grantedBy, LocalDateTime grantedAt) {
+    public record Grant(String username, Source source, List<Permission> permissions, String grantedBy,
+                        LocalDateTime grantedAt) {
         public Grant {
             permissions = List.copyOf(permissions);
         }
@@ -52,9 +61,23 @@ public class AccountPermissionService {
             return true;
         }
         String key = key(authentication.getName());
+        Source source = sourceOf(authentication);
         // Compared again here: MySQL/MariaDB/SQL Server collations compare strings case-insensitively.
-        return key != null && repository.findByUsernameKey(key).stream()
-                .anyMatch(row -> key.equals(row.getUsernameKey()) && row.getPermission() == permission);
+        return key != null && exact(repository.findByUsernameKey(key), key, source).stream()
+                .anyMatch(row -> row.getPermission() == permission);
+    }
+
+    /**
+     * LDAP for a directory sign-in (or its remember-me cookie), LOCAL otherwise. A local account that
+     * shares an LDAP account's name signs in through the DAO provider, so it never counts as LDAP.
+     */
+    static Source sourceOf(Authentication authentication) {
+        if (authentication.getPrincipal() instanceof LdapUserDetails
+                || authentication.getAuthorities().stream()
+                        .anyMatch(a -> LDAP_IDENTITY_AUTHORITY.equals(a.getAuthority()))) {
+            return Source.LDAP;
+        }
+        return Source.LOCAL;
     }
 
     public static boolean isAdmin(Authentication authentication) {
@@ -65,7 +88,7 @@ public class AccountPermissionService {
     public List<Grant> list() {
         Map<String, List<AccountPermission>> byUser = new LinkedHashMap<>();
         for (AccountPermission row : repository.findAllByOrderByUsernameKeyAscPermissionAsc()) {
-            byUser.computeIfAbsent(row.getUsernameKey(), k -> new ArrayList<>()).add(row);
+            byUser.computeIfAbsent(row.getSource() + ":" + row.getUsernameKey(), k -> new ArrayList<>()).add(row);
         }
         return byUser.values().stream().map(AccountPermissionService::toGrant).toList();
     }
@@ -76,44 +99,46 @@ public class AccountPermissionService {
      * @throws IllegalArgumentException {@code INVALID_USERNAME} for an empty or malformed user name
      */
     @Transactional
-    public Grant replace(String username, Collection<Permission> permissions, String grantedBy) {
+    public Grant replace(String username, Source source, Collection<Permission> permissions, String grantedBy) {
         String name = validUsername(username);
         String key = key(name);
+        Source scope = source == null ? Source.LOCAL : source;
         Set<Permission> wanted = permissions == null || permissions.isEmpty()
                 ? EnumSet.noneOf(Permission.class) : EnumSet.copyOf(permissions);
-        List<AccountPermission> existing = exact(repository.findByUsernameKey(key), key);
+        List<AccountPermission> existing = exact(repository.findByUsernameKey(key), key, scope);
         for (AccountPermission row : existing) {
             if (!wanted.remove(row.getPermission())) {
                 repository.delete(row);
-                log.info("Revoked {} from account {} by {}", row.getPermission(), row.getUsername(), grantedBy);
+                log.info("Revoked {} from {} account {} by {}", row.getPermission(), scope, row.getUsername(), grantedBy);
             }
         }
         LocalDateTime now = LocalDateTime.now();
         for (Permission permission : wanted) {
-            repository.save(AccountPermission.builder().username(name).usernameKey(key)
+            repository.save(AccountPermission.builder().username(name).usernameKey(key).source(scope)
                     .permission(permission).grantedBy(grantedBy).grantedAt(now).build());
-            log.info("Granted {} to account {} by {}", permission, name, grantedBy);
+            log.info("Granted {} to {} account {} by {}", permission, scope, name, grantedBy);
         }
         repository.flush();
-        List<AccountPermission> rows = exact(repository.findByUsernameKey(key), key);
-        return rows.isEmpty() ? new Grant(name, List.of(), null, null) : toGrant(rows);
+        List<AccountPermission> rows = exact(repository.findByUsernameKey(key), key, scope);
+        return rows.isEmpty() ? new Grant(name, scope, List.of(), null, null) : toGrant(rows);
     }
 
     /** Removes every grant of an account, e.g. when a built-in account is deleted. */
     @Transactional
-    public void revokeAll(String username) {
+    public void revokeAll(String username, Source source) {
         String key = key(username);
         if (key == null) return;
-        List<AccountPermission> rows = exact(repository.findByUsernameKey(key), key);
+        Source scope = source == null ? Source.LOCAL : source;
+        List<AccountPermission> rows = exact(repository.findByUsernameKey(key), key, scope);
         if (!rows.isEmpty()) {
             repository.deleteAll(rows);
-            log.info("Revoked all extra permissions from account {}", username);
+            log.info("Revoked all extra permissions from {} account {}", scope, username);
         }
     }
 
-    /** Rows whose key matches exactly, whatever the database collation. */
-    private static List<AccountPermission> exact(List<AccountPermission> rows, String key) {
-        return rows.stream().filter(row -> key.equals(row.getUsernameKey())).toList();
+    /** Rows of one source whose key matches exactly, whatever the database collation. */
+    private static List<AccountPermission> exact(List<AccountPermission> rows, String key, Source source) {
+        return rows.stream().filter(row -> key.equals(row.getUsernameKey()) && row.getSource() == source).toList();
     }
 
     private static Grant toGrant(List<AccountPermission> rows) {
@@ -126,11 +151,13 @@ public class AccountPermissionService {
                 latest = row;
             }
         }
-        return new Grant(latest.getUsername(), List.copyOf(permissions), latest.getGrantedBy(), latest.getGrantedAt());
+        return new Grant(latest.getUsername(), latest.getSource(), List.copyOf(permissions), latest.getGrantedBy(),
+                latest.getGrantedAt());
     }
 
     static String validUsername(String username) {
-        String name = username == null ? "" : username.trim();
+        // Not trimmed: a padded name is a different built-in account, so it is rejected, never retargeted.
+        String name = username == null ? "" : username;
         if (name.isEmpty() || name.length() > MAX_USERNAME_LENGTH
                 || name.chars().anyMatch(c -> Character.isWhitespace(c) || Character.isISOControl(c))) {
             throw new IllegalArgumentException("INVALID_USERNAME");

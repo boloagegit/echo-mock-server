@@ -220,7 +220,9 @@ public class SecurityConfig {
             try {
                 return localUsers.loadUserByUsername(username);
             } catch (UsernameNotFoundException missingLocalUser) {
-                return User.builder().username(username).password("{noop}").roles("USER").build();
+                // Marked as LDAP so grants for LDAP accounts follow the identity across cookie sign-ins.
+                return User.builder().username(username).password("{noop}")
+                        .authorities("ROLE_USER", AccountPermissionService.LDAP_IDENTITY_AUTHORITY).build();
             }
         };
     }

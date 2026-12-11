@@ -113,8 +113,8 @@ Anonymous operational probes: `GET /actuator/health/liveness` checks process ava
 | POST | /api/admin/builtin-users/register | Self-register (public, must be enabled) |
 | PUT | /api/account/change-password | Change own password (authenticated) |
 | GET | /api/admin/account-permissions | Grantable permissions and accounts with extra permissions (ADMIN) |
-| PUT | /api/admin/account-permissions/{username} | Replace an account's extra permissions, body `{"permissions":["BULK_TRANSFER"]}`; an empty list removes them (ADMIN) |
-| DELETE | /api/admin/account-permissions/{username} | Remove all extra permissions of an account (ADMIN) |
+| PUT | /api/admin/account-permissions/{username}?source=LOCAL\|LDAP | Replace an account's extra permissions, body `{"permissions":["BULK_TRANSFER"]}`; an empty list removes them. `source` defaults to `LOCAL` (ADMIN) |
+| DELETE | /api/admin/account-permissions/{username}?source=LOCAL\|LDAP | Remove all extra permissions of an account from that source (ADMIN) |
 
 Export and import endpoints accept ADMIN accounts and accounts granted `BULK_TRANSFER`. `GET /api/admin/status`
 returns `canBulkTransfer` for the signed-in account.

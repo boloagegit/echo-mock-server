@@ -185,7 +185,8 @@ const useAccounts = (deps) => {
     });
 
     // ==================== Extra per-account permissions ====================
-    // Keyed by user name, so LDAP accounts that are not in the list above can be granted as well.
+    // Keyed by user name and identity source (LOCAL or LDAP), so LDAP accounts that are not in the
+    // list above can be granted too, and a local account never claims an LDAP account's grant.
     const permissionGrants = ref([]);
     const permissionsLoading = ref(false);
     const permissionsError = ref(false);
@@ -207,17 +208,20 @@ const useAccounts = (deps) => {
         }
     };
 
-    const permissionsOf = username => {
+    const permissionsOf = (username, source = 'LOCAL') => {
         const key = permissionKey(username);
-        const grant = permissionGrants.value.find(item => permissionKey(item.username) === key);
+        const grant = permissionGrants.value.find(item => permissionKey(item.username) === key
+            && (item.source || 'LOCAL') === source);
         return grant ? grant.permissions : [];
     };
 
     /** Replaces one account's permissions; an empty list removes the account from the grants. */
-    const savePermissions = (username, permissions, confirm) => inFlight.run('permissions:' + permissionKey(username), async () => {
+    const savePermissions = (username, permissions, confirm, source = 'LOCAL') => inFlight.run('permissions:' + source + ':' + permissionKey(username), async () => {
         if (!await requireLogin()) { return false; }
         if (confirm && !await showConfirm(confirm)) { return false; }
-        const r = await apiCall(`/api/admin/account-permissions/${encodeURIComponent(String(username).trim())}`,
+        // The exact name: a padded name is a different account, so the server rejects it rather than
+        // retargeting the grant.
+        const r = await apiCall(`/api/admin/account-permissions/${encodeURIComponent(permissionKey(username))}?source=${encodeURIComponent(source)}`,
             { method: 'PUT', body: JSON.stringify({ permissions }) }, { silent: true });
         if (r && r.ok) {
             showToast(t(permissions.length ? 'toast.permissionsSaved' : 'toast.permissionsRevoked'), 'success');
