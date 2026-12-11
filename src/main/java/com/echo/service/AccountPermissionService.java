@@ -139,12 +139,11 @@ public class AccountPermissionService {
     }
 
     /**
-     * Exact (case-sensitive) match: built-in user names are case-sensitive, so folding case would let
-     * a differently cased account, e.g. a self-registered one, inherit another account's grants.
+     * The authenticated name exactly as given: built-in user names are case- and whitespace-sensitive,
+     * so folding case or trimming would let a look-alike account, e.g. a self-registered
+     * "Vendor" or " vendor", inherit another account's grants.
      */
     static String key(String username) {
-        if (username == null) return null;
-        String name = username.trim();
-        return name.isEmpty() ? null : name;
+        return username == null || username.isEmpty() ? null : username;
     }
 }

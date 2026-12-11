@@ -97,6 +97,27 @@ class AccountPermissionIntegrationTest extends BaseIntegrationTest {
     }
 
     @Test
+    void aGrantDoesNotApplyToAWhitespacePaddedAccount() throws Exception {
+        // Built-in user names are stored untrimmed, so " vendor-transfer" is a different account.
+        String padded = " " + VENDOR;
+        var created = adminClient().postForEntity("/api/admin/builtin-users",
+                Map.of("username", padded, "password", PASSWORD), String.class);
+        assertThat(created.getStatusCode().is2xxSuccessful()).as(created.getBody()).isTrue();
+        long paddedId = mapper.readTree(created.getBody()).get("id").asLong();
+        try {
+            grant(VENDOR, List.of("BULK_TRANSFER"));
+            TestRestTemplate lookalike = restTemplate.withBasicAuth(padded, PASSWORD);
+            assertThat(lookalike.getForEntity("/api/admin/rules/export", String.class).getStatusCode().value()).isEqualTo(403);
+            JsonNode status = mapper.readTree(lookalike.getForEntity("/api/admin/status", String.class).getBody());
+            assertThat(status.get("username").asText()).isEqualTo(padded);
+            assertThat(status.get("canBulkTransfer").asBoolean()).isFalse();
+            assertThat(vendor().getForEntity("/api/admin/rules/export", String.class).getStatusCode().value()).isEqualTo(200);
+        } finally {
+            adminClient().exchange("/api/admin/builtin-users/" + paddedId, HttpMethod.DELETE, null, String.class);
+        }
+    }
+
+    @Test
     void grantsAreListedForAdministratorsAndCanNameAccountsOutsideTheBuiltInList() throws Exception {
         grant(VENDOR, List.of("BULK_TRANSFER"));
         grant("ldap.only.user", List.of("BULK_TRANSFER"));

@@ -189,7 +189,7 @@ const useAccounts = (deps) => {
     const permissionGrants = ref([]);
     const permissionsLoading = ref(false);
     const permissionsError = ref(false);
-    const permissionKey = username => String(username || '').trim();
+    const permissionKey = username => String(username || '');
 
     const loadPermissions = async () => {
         permissionsLoading.value = true;
