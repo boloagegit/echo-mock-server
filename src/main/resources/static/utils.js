@@ -218,6 +218,14 @@ const createInFlight = () => {
 };
 let _showToast = null;
 let _t = null;
+/** Message for a 413 from an import endpoint; the body names the limit when Echo, not a proxy, refused it. */
+const importTooLargeMessage = (d, translate = _t) => {
+    const max = Number(d && d.maxBytes);
+    if (!(max > 0)) { return translate('modal.importFileTooLargeUnknown'); }
+    const mb = Math.round(max / 1048576 * 10) / 10;
+    return translate('modal.importFileTooLarge', { max: mb >= 1 ? `${mb} MB` : `${Math.round(max / 1024)} KB` });
+};
+
 const apiCall = async (url, opt = {}, config = {}) => {
     // quietStatuses: The status code is handled by the caller itself and no general error is displayed.
     const { silent = false, errorMsg = '', quietStatuses = [] } = config;

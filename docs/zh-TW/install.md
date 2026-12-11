@@ -207,7 +207,7 @@ Windows／PowerShell 可使用 `Invoke-RestMethod http://localhost:8080/actuator
 
 | 環境變數 | 預設值 | 適用範圍 |
 |----------|--------|----------|
-| `ECHO_IMPORT_MAX_JSON_SIZE` | `32MB` | JSON 規則匯入的預覽與確認 |
+| `ECHO_IMPORT_MAX_JSON_SIZE` | `32MB` | JSON 規則匯入（預覽與確認）與 JSON 回應匯入 |
 | `ECHO_IMPORT_MAX_FILE_SIZE` | `10MB` | Excel 與 OpenAPI 上傳 |
 
 數值使用 Spring 大小格式，例如 `20MB`、`512KB`。超過上限的匯入在讀取前就會被拒絕，

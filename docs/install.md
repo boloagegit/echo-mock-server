@@ -231,7 +231,7 @@ JSON export or Excel sheet can be imported in one step:
 
 | Variable | Default | Applies to |
 |----------|---------|------------|
-| `ECHO_IMPORT_MAX_JSON_SIZE` | `32MB` | JSON rule import preview and confirmation |
+| `ECHO_IMPORT_MAX_JSON_SIZE` | `32MB` | JSON rule import (preview and confirmation) and JSON response import |
 | `ECHO_IMPORT_MAX_FILE_SIZE` | `10MB` | Excel and OpenAPI uploads |
 
 Values use Spring size syntax, such as `20MB` or `512KB`. A larger import is rejected

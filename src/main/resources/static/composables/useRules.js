@@ -464,14 +464,6 @@ const useRules = (deps) => {
         }
     };
 
-    /** 413 from an import endpoint; the body names the limit when Echo, not the server, refused it. */
-    const importTooLargeMessage = d => {
-        const max = Number(d && d.maxBytes);
-        if (!(max > 0)) { return t('modal.importFileTooLargeUnknown'); }
-        const mb = Math.round(max / 1048576 * 10) / 10;
-        return t('modal.importFileTooLarge', { max: mb >= 1 ? `${mb} MB` : `${Math.round(max / 1024)} KB` });
-    };
-
     /** Reads the chosen file into portable rules; every format then shares one review. */
     const readImportRules = async () => {
         if (importFormat.value === 'json') {
@@ -486,7 +478,7 @@ const useRules = (deps) => {
         const r = await apiCall(url, { method: 'POST', body: formData }, { silent: true });
         if (!r) { throw new Error(t('toast.networkError')); }
         const d = await r.json().catch(() => ({}));
-        if (r.status === 413) { throw new Error(importTooLargeMessage(d)); }
+        if (r.status === 413) { throw new Error(importTooLargeMessage(d, t)); }
         if (!r.ok || (importFormat.value === 'openapi' && !d.success)) {
             throw new Error(importFormat.value === 'openapi'
                 ? t('modal.importOpenApiParseFailed', { detail: (d.errors && d.errors[0]) || d.error || '' })
@@ -507,7 +499,7 @@ const useRules = (deps) => {
         if (sequence !== importPreviewSequence) { return false; }
         if (!r || !r.ok) {
             deps.loading.value.importError = !r ? t('toast.networkError')
-                : r.status === 413 ? importTooLargeMessage(d) : (d.error || t('modal.importRequestFailed'));
+                : r.status === 413 ? importTooLargeMessage(d, t) : (d.error || t('modal.importRequestFailed'));
             return false;
         }
         applyImportPreview(d, previousMappings);
@@ -552,7 +544,7 @@ const useRules = (deps) => {
             showToast(t('toast.importSuccess', {count: d.imported}), 'success');
             await refreshAfterImport();
         } else if (r && r.status === 413) {
-            deps.loading.value.importError = importTooLargeMessage(d);
+            deps.loading.value.importError = importTooLargeMessage(d, t);
         } else if (r && r.status < 500) {
             const errors = d.errors || [];
             if (errors.some(item => item.code === 'CONNECTION_SELECTION_REQUIRED')) {

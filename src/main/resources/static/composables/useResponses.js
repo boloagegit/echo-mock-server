@@ -270,8 +270,9 @@ const useResponses = (deps) => {
         try {
             const data = JSON.parse(text);
             const arr = Array.isArray(data) ? data : [data];
-            const r = await apiCall('/api/admin/responses/import-batch', { method: 'POST', body: JSON.stringify(arr) }, { errorMsg: t('toast.responseImportFailed') });
-            if (r && r.ok) { const d = await r.json(); showToast(t('toast.responseImportSuccess', {count: d.imported}), 'success'); markDirty(); loadResponseSummary(true); }
+            const r = await apiCall('/api/admin/responses/import-batch', { method: 'POST', body: JSON.stringify(arr) }, { errorMsg: t('toast.responseImportFailed'), quietStatuses: [413] });
+            if (r && r.status === 413) { showToast(importTooLargeMessage(await r.json().catch(() => ({}))), 'error'); }
+            else if (r && r.ok) { const d = await r.json(); showToast(t('toast.responseImportSuccess', {count: d.imported}), 'success'); markDirty(); loadResponseSummary(true); }
         } catch (err) { showToast(t('toast.responseFileFormatError'), 'error'); }
         e.target.value = '';
     });

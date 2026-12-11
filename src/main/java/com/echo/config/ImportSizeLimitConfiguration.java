@@ -52,7 +52,10 @@ public class ImportSizeLimitConfiguration {
     static final Set<String> JSON_IMPORT_PATHS = Set.of(
             "/api/admin/rules/import/preview",
             "/api/admin/rules/import/confirm",
-            "/api/admin/rules/import-batch");
+            "/api/admin/rules/import-batch",
+            "/api/admin/rules/import",
+            "/api/admin/rules/import-openapi/confirm",
+            "/api/admin/responses/import-batch");
     static final Set<String> UPLOAD_PATHS = Set.of(
             "/api/admin/rules/import-excel/parse",
             "/api/admin/rules/import-excel",
