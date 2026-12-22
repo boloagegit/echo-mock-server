@@ -5,12 +5,75 @@ Echo uses a compact, neutral operational interface built for clarity and restrai
 ## Visual system
 
 - Surfaces use black, white, and neutral gray with crisp one-pixel borders and minimal shadow.
-- Echo blue is reserved for primary actions, selected states, links, and keyboard focus.
+- The accent color (teal by default, blue by configuration) is reserved for primary actions, selected states, links, and keyboard focus.
 - Green, amber, and red communicate operational meaning only; they are not decorative accents.
-- Corners remain modest and consistent. Controls should feel precise rather than soft or oversized.
+- Corners remain modest and follow the scale below. Controls should feel precise rather than soft or oversized.
 - Light and dark themes keep the same hierarchy and component geometry.
 
 The shared theme tokens live in `src/main/resources/static/theme.css`. Page and component styling live in `src/main/resources/static/style.css`. New UI should use those tokens instead of introducing one-off colors.
+
+## Style scale
+
+These values are the whole vocabulary. Pick by role, never by eye, and never write a raw size in `style.css` or `console.css`. `src/test/js/ui-style-scale.test.cjs` fails on anything else. The Signal Rack (`.rf…`) is an illustration with its own drawing and is exempt.
+
+### Corners
+
+| Token | Value | Use for |
+| --- | --- | --- |
+| `--radius-mark` | 2px | Chart bars, legend keys, search hits |
+| `--radius-tag` | 4px | Badges, chips, keyboard hints, inline code |
+| `--radius-control` | 6px | Buttons, inputs, selects, choice groups, navigation items |
+| `--radius-block` / `--radius-panel` | 8px | Cards, tables, menus, notices, code viewers |
+| `--radius-surface` | 12px | Dialogs, drawers, the account menu, the sign-in card |
+| `--radius-full` | 999px | Switches, dots, count badges |
+
+A shape inside another shape uses the outer radius minus the gap between them, so both curves share a center. A child is never rounder than its parent.
+
+### Text
+
+| Token | Value | Use for |
+| --- | --- | --- |
+| `--font-2xs` | 11px | Section labels, keyboard hints, status lines |
+| `--font-xs` | 12px | Table headers, field labels, badges, metadata |
+| `--font-sm` | 13px | Table rows, buttons, help text, code |
+| `--font-base` | 14px | Inputs, navigation, card titles |
+| `--font-title` | 16px | Dialog and drawer titles |
+| `--font-lg` | 22px | Page titles |
+| `--font-display` | 28px | The icon in an empty state |
+
+Paths, queue names, and ids use the monospace face wherever they appear, including titles.
+
+### Choosing one of several
+
+- A choice that always has an answer (theme, protocol, response type, view) uses one look: a soft gray track with 2px of padding, and a tinted, outlined selected item. Text weight stays the same when the selection moves, so nothing shifts.
+- A filter that can be empty uses outlined buttons on the card surface, so an unused filter does not look disabled.
+- A choice next to an input takes the input's height. Elsewhere it is one step shorter.
+
+### Alignment
+
+- A dialog title, its fields, and its footer actions share one left and one right edge.
+- A menu lines up with the right edge of the button that opened it and never touches the screen edge.
+- Text of different sizes on one line shares a baseline, not a center line.
+- Two surfaces that meet draw one divider, not two.
+- Clickable targets are at least 24px in both directions.
+- Moving between pages does not move the navigation.
+
+### Motion
+
+- Hover, press, and menus: `--motion-fast` (120ms). Dialogs: `--motion-base` (180ms). Drawers, which travel furthest: `--motion-slow` (240ms).
+- Appearing uses `--ease-standard`. Menus, dialogs, and toasts leave with `--ease-exit`, and dialogs leave faster than they arrive. Name the properties that change; never use `transition: all`.
+- Motion explains where something came from or went. Filtering, sorting, and page switches show their result at once. Reduced-motion settings turn it off.
+
+### Where the rules come from
+
+The scale adapts published guidance from products with the same dense, tool-like screens:
+
+- Corner sizes by role: [Atlassian radius](https://atlassian.design/foundations/radius)
+- Nested corners, deliberate alignment, 24px targets, no `transition: all`: [Vercel design guidelines](https://vercel.com/design/guidelines)
+- Density levels and 4px spacing steps: [AWS Cloudscape](https://cloudscape.design/foundation/visual-foundation/content-density/)
+- Short, purposeful motion for productive tasks: [IBM Carbon motion](https://carbondesignsystem.com/elements/motion/overview/)
+- Fixed control sizes and a short radius scale: [GitHub Primer](https://primer.style/product/primitives/size/)
+- Quieter chrome so content leads: [Linear redesign](https://linear.app/now/how-we-redesigned-the-linear-ui)
 
 ## Layout and density
 
@@ -23,7 +86,7 @@ The shared theme tokens live in `src/main/resources/static/theme.css`. Page and 
 
 ## Components
 
-- Buttons use neutral borders by default; only the main action uses a filled blue treatment.
+- Buttons use neutral borders by default; only the main action uses a filled accent treatment.
 - Selected navigation items and rows retain their selected background on hover.
 - Inputs, selects, and editors share the same border, background, and focus treatment.
 - Modals have clear header, content, and footer separation and must remain usable at 1024px and below.

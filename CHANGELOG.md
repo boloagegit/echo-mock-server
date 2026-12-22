@@ -9,7 +9,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 ### Added
 - Administrators can grant individual accounts the **Import / export** permission on the Account Management page, so USER accounts (built-in or LDAP) can export and import rules and responses without becoming administrators. Grants are tied to the exact user name and to the account source (local or LDAP), so a look-alike or same-named local account never inherits another account's permission. Grants apply immediately and can be revoked at any time; destructive batch operations stay ADMIN only.
 
+### Changed
+- The console follows one documented style scale: six corner sizes and seven text sizes, each with a fixed role, one look for every "pick one" control, and dialogs, menus, and drawers that share the same edges. Unselected filters no longer look disabled in the light theme. Operations, shortcuts, defaults, and saved data are unchanged. The rules and their sources are in `DESIGN.md`, and a test rejects values outside the scale.
+
 ### Fixed
+- The ⋯ menu in list rows shows every action again. Items were laid out side by side and clipped, which hid history, export, view response, reset password, resolve, and copy actions behind the menu edge.
+- JSON and XML colors in the code viewer are readable in the dark theme; the bundled editor palette no longer overrides the console colors.
+- On phone-width screens the issue title and the DELETE method are no longer cut off.
+- Opening the SDK Center no longer shifts the sidebar by 10 pixels.
 - Bulk imports of about 2000 rules work in one step: Excel/OpenAPI uploads now accept up to 10 MB (`ECHO_IMPORT_MAX_FILE_SIZE`, previously 1 MB) and JSON rule and response imports up to 32 MB (`ECHO_IMPORT_MAX_JSON_SIZE`, previously 10 MB). Oversized imports return HTTP 413 `IMPORT_TOO_LARGE` with the limit, and the console names the limit instead of reporting a sign-in failure. Other admin request limits are unchanged.
 - Checking or unchecking rows in a large import review no longer re-encodes the whole file each time; a 30 MB review revalidates in about 0.6 s instead of 2 s.
 

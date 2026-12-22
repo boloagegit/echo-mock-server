@@ -95,10 +95,9 @@ class ListRefinementResourceTest {
         assertThat(contract)
                 .contains(".ui-button {\n    height: var(--control-h);\n    min-height: var(--control-h);\n    padding: 0 12px;")
                 .contains("gap: 7px;")
-                .contains("border-radius: 6px;")
-                .contains(".ui-button > i { font-size: 16px;")
+                .contains("border-radius: var(--radius-control);")
+                .contains(".ui-button > i { font-size: var(--font-title);")
                 .contains(".ui-button--compact { height: var(--control-h-sm); min-height: var(--control-h-sm);")
-                .contains("border-radius: 5px")
                 .contains(".ui-button--quiet { border-color: transparent; background: transparent; color: var(--primary) }")
                 .contains(".ui-button--danger { border-color: rgba(var(--danger-rgb), 0.5); background: transparent; color: var(--danger-text) }")
                 .contains(".ui-button:disabled, .ui-button.disabled { opacity: 0.55;")
@@ -179,17 +178,20 @@ class ListRefinementResourceTest {
         String contract = css.substring(contractStart);
         assertThat(contract)
                 .contains(".ui-badge {\n    min-height: 22px;")
-                .contains("border-radius: 4px;")
+                .contains("border-radius: var(--radius-tag);")
                 .contains(".ui-status__dot { width: 7px; height: 7px;")
                 .contains(".ui-toggle { position: relative; width: 32px; height: 32px;")
                 .contains(".ui-toggle__track { width: 32px; height: 18px;")
-                .contains(".ui-segmented-control--compact {")
+                // Every required single choice shares one look, whichever component draws it.
+                .contains(".ui-segmented-control,\n.ui-choice-group--compact,\n.ui-tabs--compact {")
+                .contains(".ui-segmented-control__option.is-selected,\n.ui-choice-group--compact .ui-choice-group__option.is-selected,\n.ui-tabs--compact .ui-tabs__tab.is-active {")
+                .contains("border-radius: calc(var(--radius-control) - var(--segment-gap));")
                 .contains(".ui-toggle-group {")
                 .contains(".ui-toggle-group__option.ui-button.is-selected")
                 .contains("box-shadow: inset 0 0 0 1px rgba(var(--primary-rgb), 0.48);")
-                .contains(".ui-toggle-group__option.ui-button:first-child { border-radius: 5px 0 0 5px }")
-                .contains(".ui-toggle-group__option.ui-button:last-child { border-radius: 0 5px 5px 0 }")
-                .contains(".ui-toggle-group__option.ui-button:only-child { border-radius: 5px }")
+                .contains(".ui-toggle-group__option.ui-button:first-child { border-radius: var(--toggle-corner) 0 0 var(--toggle-corner) }")
+                .contains(".ui-toggle-group__option.ui-button:last-child { border-radius: 0 var(--toggle-corner) var(--toggle-corner) 0 }")
+                .contains(".ui-toggle-group__option.ui-button:only-child { border-radius: var(--toggle-corner) }")
                 .doesNotContain("inset 0 -2px 0 var(--primary)")
                 .doesNotContain(".ui-toggle-group__check { color: currentColor }")
                 .doesNotContain(".ui-toggle-group__check { width: 13px; opacity: 0 }")
@@ -199,8 +201,8 @@ class ListRefinementResourceTest {
                 .contains(".ui-filter-chip-list .ui-filter-chip .chip-remove {")
                 .contains("input.form-control:not([type=\"checkbox\"]):not([type=\"radio\"]),\nselect.form-control,\nselect.form-select { height: var(--control-h);")
                 .contains(".form-control-sm,\ninput.form-control-sm:not([type=\"checkbox\"]):not([type=\"radio\"]),")
-                .contains(".form-label { font-size: 12px;")
-                .contains(".invalid-feedback { font-size: 11px;");
+                .contains(".form-label { font-size: var(--font-xs);")
+                .contains(".invalid-feedback { font-size: var(--font-2xs);");
 
         for (String page : new String[]{"AccountsPage", "AuditPage", "ResponsesPage",
                 "RuleEditModal", "RuleTable", "RuleDetail", "RulesPage", "StatsPage"}) {
@@ -379,7 +381,7 @@ class ListRefinementResourceTest {
         assertThat(css)
                 .contains(".ui-segmented-control__check {\n    position: absolute;")
                 .contains(".ui-segmented-control--compact .ui-segmented-control__check { display: none }")
-                .contains(".ui-segmented-control--compact .ui-segmented-control__option.is-selected {")
+                .contains(".ui-segmented-control__option.is-selected,")
                 // The old inline preview header (pv-*) became the shared detail drawer header.
                 .doesNotContain(".pv-header {")
                 .doesNotContain(".issues-list-table .issue-disclosure-column")
