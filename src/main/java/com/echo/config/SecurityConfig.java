@@ -2,6 +2,8 @@ package com.echo.config;
 
 import com.echo.entity.AccountPermission;
 import com.echo.service.AccountPermissionService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.authorization.AuthorizationManager;
@@ -41,6 +43,9 @@ import java.util.Optional;
 @EnableWebSecurity
 public class SecurityConfig {
 
+    private static final Logger LOG = LoggerFactory.getLogger(SecurityConfig.class);
+    private static final String DEFAULT_USER = "user";
+
     @Value("${echo.admin.username:admin}")
     private String adminUsername;
 
@@ -55,6 +60,9 @@ public class SecurityConfig {
 
     @Value("${echo.remember-me.key-file:./data/remember-me.key}")
     private Path rememberMeKeyFile = Path.of("./data/remember-me.key");
+
+    @Value("${echo.builtin-account.default-user-enabled:true}")
+    private boolean defaultUserEnabled = true;
 
     /**
      * Open for reading only, you need to log in to modify
@@ -176,14 +184,17 @@ public class SecurityConfig {
                 .roles("ADMIN")
                 .build();
 
-        // USER account for testing
-        var user = User.builder()
-                .username("user")
-                .password("{bcrypt}$2a$10$P90qs9C/P5LWb/qpUWrVu.rt5qjUNi1VHFtZF4baRU12XJY77u8C6")
-                .roles("USER")
-                .build();
-
-        InMemoryUserDetailsManager inMemory = new InMemoryUserDetailsManager(admin, user);
+        InMemoryUserDetailsManager inMemory = new InMemoryUserDetailsManager(admin);
+        // Shared USER account for testing. On by default because existing environments may sign in with it.
+        if (defaultUserEnabled && !DEFAULT_USER.equalsIgnoreCase(adminUsername)) {
+            inMemory.createUser(User.builder()
+                    .username(DEFAULT_USER)
+                    .password("{bcrypt}$2a$10$P90qs9C/P5LWb/qpUWrVu.rt5qjUNi1VHFtZF4baRU12XJY77u8C6")
+                    .roles("USER")
+                    .build());
+            LOG.warn("The shared test account '{}' (role USER) is enabled and its credentials ship with the public "
+                    + "source code. Set ECHO_DEFAULT_USER_ENABLED=false if nobody uses it.", DEFAULT_USER);
+        }
 
         // Password authentication must only resolve an existing local account.
         return username -> {

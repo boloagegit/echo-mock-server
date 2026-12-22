@@ -305,6 +305,7 @@ echo:
     max-field-value-length: 2097152  # Maximum field-value length in bytes, default 2 MB; skip matching values that exceed it.
   builtin-account:
     self-registration: false  # Set to true to allow non-logged-in users to apply for accounts by themselves
+    default-user-enabled: ${ECHO_DEFAULT_USER_ENABLED:true}  # Shared test account "user" (role USER); set false to turn it off.
   ldap:
     enabled: false  # Set to true to enable LDAP authentication
     url: ldap://ldap.example.com:389

@@ -19,6 +19,20 @@ class RememberMeSigningKeyTest {
     }
 
     @Test
+    void formerComposeDefaultKeepsWorkingWithoutFileAccess() throws Exception {
+        Path file = directory.resolve("missing/key");
+        assertThat(RememberMeSigningKey.resolve(RememberMeSigningKey.FORMER_COMPOSE_DEFAULT, file))
+                .isEqualTo("change-me");
+        assertThat(Files.exists(file.getParent())).isFalse();
+    }
+
+    @Test
+    void composeFileDoesNotShipAPublicSigningKey() throws Exception {
+        assertThat(Files.readString(Path.of("docker-compose.yml")))
+                .contains("ECHO_REMEMBER_ME_KEY=${ECHO_REMEMBER_ME_KEY:-}");
+    }
+
+    @Test
     void defaultsProduceAnInstallationKeyAndReuseIt() throws Exception {
         Path file = directory.resolve("data/remember-me.key");
         String key = RememberMeSigningKey.resolve("change-me-in-production", file);

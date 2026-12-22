@@ -87,6 +87,7 @@ echo:
     on-shutdown: true           # 應用關閉時備份
   builtin-account:
     self-registration: false    # 設為 true 允許自助註冊
+    default-user-enabled: true  # 共用測試帳號「user」（USER 角色）；ECHO_DEFAULT_USER_ENABLED=false 可關閉
   ldap:
     enabled: false
     url: ldap://ldap.example.com:389

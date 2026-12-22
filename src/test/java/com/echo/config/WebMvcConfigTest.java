@@ -71,6 +71,18 @@ class WebMvcConfigTest {
         assertThat(strategy.getValue().resolveMediaTypes(new ServletWebRequest(mock)))
                 .containsExactly(MediaType.APPLICATION_OCTET_STREAM);
 
+        for (String path : new String[]{"/mock/api/orders", "/apix", "/"}) {
+            var other = new MockHttpServletRequest();
+            other.setServletPath(path);
+            assertThat(strategy.getValue().resolveMediaTypes(new ServletWebRequest(other)))
+                    .containsExactly(MediaType.APPLICATION_OCTET_STREAM);
+        }
+
+        var adminApi = new MockHttpServletRequest();
+        adminApi.setServletPath("/api/admin/status");
+        assertThat(strategy.getValue().resolveMediaTypes(new ServletWebRequest(adminApi)))
+                .containsExactly(MediaType.APPLICATION_JSON, MediaType.ALL);
+
         var contextualProbe = new MockHttpServletRequest();
         contextualProbe.setContextPath("/echo");
         contextualProbe.setServletPath("/actuator/health/readiness");

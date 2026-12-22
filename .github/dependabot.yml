@@ -4,7 +4,8 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
-    open-pull-requests-limit: 5
+    # Unmerged updates hold their slot; a small limit silently stops all newer Gradle updates.
+    open-pull-requests-limit: 10
     rebase-strategy: "auto"
     ignore:
       # Error Prone 2.50+ needs a Java 21 compiler; the build runs on Java 17.

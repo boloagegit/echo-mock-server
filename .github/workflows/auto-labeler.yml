@@ -1,7 +1,9 @@
 name: Auto Label PRs
 
+# GitHub blocks pull_request_target in public repositories by default since 2026-12-02.
+# pull_request is enough here: branches in this repository and Dependabot get the write token requested below.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize]
     branches:
       - main
@@ -12,6 +14,8 @@ permissions:
 
 jobs:
   labeler:
+    # Pull requests from forks only get a read-only token and cannot be labeled.
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     permissions:
       contents: read

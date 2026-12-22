@@ -9,7 +9,7 @@ services:
     environment:
       - ECHO_ADMIN_USERNAME=${ECHO_ADMIN_USERNAME:-admin}       # ⚠️ Please replace it in production environment
       - ECHO_ADMIN_PASSWORD=${ECHO_ADMIN_PASSWORD:-admin}       # ⚠️ Please replace the production environment to support bcrypt hash
-      - ECHO_REMEMBER_ME_KEY=${ECHO_REMEMBER_ME_KEY:-change-me} # ⚠️ Please replace it in production environment
+      - ECHO_REMEMBER_ME_KEY=${ECHO_REMEMBER_ME_KEY:-}          # Blank: a private key is generated and kept in the echo-data volume
       - ECHO_ENV_LABEL=DOCKER
       - TZ=Asia/Taipei
     volumes:

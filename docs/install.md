@@ -183,6 +183,8 @@ Environment variables:
 |----------|---------|-------------|
 | `ECHO_ADMIN_USERNAME` | admin | Admin username |
 | `ECHO_ADMIN_PASSWORD` | admin | Admin password |
+| `ECHO_DEFAULT_USER_ENABLED` | true | Shared test account `user` (role USER). Its credentials ship with the public source code; set `false` when nobody uses it |
+| `ECHO_REMEMBER_ME_KEY` | blank | Signing key for remembered sign-ins. Blank: a private key is generated and kept in the data directory. Do not use the old example value `change-me` |
 | `ECHO_ENV_LABEL` | DOCKER | Environment label |
 | `ECHO_UI_ACCENT` | teal | UI accent color: `teal` or `blue`, to tell deployments apart (e.g. SIT teal, UAT blue) |
 | `ECHO_UI_EASTER_EGG` | true | Hidden easter egg: a small game opened with ↑↑↓↓←→←→AB or by clicking the Echo logo five times quickly; set `false` to turn it off in production |

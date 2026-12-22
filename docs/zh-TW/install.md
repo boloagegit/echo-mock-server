@@ -161,6 +161,8 @@ docker compose down
 |------|--------|------|
 | `ECHO_ADMIN_USERNAME` | admin | 管理員帳號 |
 | `ECHO_ADMIN_PASSWORD` | admin | 管理員密碼 |
+| `ECHO_DEFAULT_USER_ENABLED` | true | 共用測試帳號 `user`（USER 角色）。它的帳密隨公開原始碼提供；沒有人使用時請設為 `false` |
+| `ECHO_REMEMBER_ME_KEY` | 空白 | 「記住登入」的簽章金鑰。空白時自動產生私有金鑰並保存在資料目錄。請勿使用舊範例值 `change-me` |
 | `ECHO_ENV_LABEL` | DOCKER | 環境標籤 |
 | `ECHO_UI_ACCENT` | teal | 介面主色：`teal`（青綠）或 `blue`（藍），用來區分不同部署環境（例如 SIT 青綠、UAT 藍） |
 | `ECHO_UI_EASTER_EGG` | true | 介面彩蛋（輸入 ↑↑↓↓←→←→AB 或快速連點 Echo 圖示 5 下開啟小遊戲）；正式環境可設 `false` 關閉 |

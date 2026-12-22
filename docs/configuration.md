@@ -91,6 +91,7 @@ echo:
     on-shutdown: true           # Backup on application shutdown
   builtin-account:
     self-registration: false    # Set to true to allow self-registration
+    default-user-enabled: true  # Shared test account "user" (role USER); ECHO_DEFAULT_USER_ENABLED=false turns it off
   ldap:
     enabled: false
     url: ldap://ldap.example.com:389
