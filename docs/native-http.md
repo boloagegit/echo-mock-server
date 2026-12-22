@@ -37,11 +37,13 @@ ECHO_HTTP_SERVER=tomcat java -jar echo-server.jar
 
 PowerShell 使用 `$env:ECHO_HTTP_SERVER = 'tomcat'`。移除設定後重啟即可切回，資料與規則格式相同。只接受 `undertow` 與 `tomcat`，其他值會讓啟動失敗。
 
-`echo.http.transport`、`echo.http.native.*` 與 `echo.http.request-timeout-ms` 在兩種伺服器上意義相同：一般 mock 請求走加速路徑，特殊請求走 Servlet，容量不足、過大與逾時回相同的狀態碼。`server.undertow.max-http-post-size` 仍是整體本文上限，匯入上限與說明訊息也相同。執行緒改由 `server.tomcat.threads.*` 調整（預設最多 200 條）。
+`echo.http.transport`、`echo.http.native.*` 與 `echo.http.request-timeout-ms` 在兩種伺服器上意義相同：一般 mock 請求走加速路徑，特殊請求走 Servlet，容量不足、過大與逾時回相同的狀態碼。`server.undertow.max-http-post-size` 仍是整體本文上限，匯入上限與說明訊息也相同。同時處理的請求數由 `server.tomcat.threads.max` 決定（預設 200）；執行緒依負載建立與回收，`server.tomcat.threads.min-spare` 與 `server.tomcat.threads.max-queue-capacity` 沒有作用。
 
 執行方式的差異：
 
 - 立即回應的請求由 Tomcat 執行緒直接處理；`echo.http.native.workers` 只負責送出延遲與轉送的回應。
+- Echo 以 `ForkJoinPool` 取代 Tomcat 內建的執行緒池，讓剛忙完、CPU 快取還熱的執行緒接下一個請求，減少執行緒之間的換手；啟用虛擬執行緒時（需要 Java 21）改用 Spring Boot 的設定。
+- 回應每次最多寫出 32 KB（Tomcat 預設 8 KB），大型回應因此快很多。每條連線約使用 40 KB 的直接記憶體；同時保持上萬條連線時，請用 `-XX:MaxDirectMemorySize` 預留空間。
 - 上傳與下載使用阻塞 I/O，緩慢的 client 會占用一條執行緒。連續 `server.tomcat.connection-timeout` 沒有進展（預設等於 `echo.http.request-timeout-ms`）或超過總期限時中斷連線，因此卡住的連線最久可能占用約兩倍期限。
 - 規則處理本身超過期限時，504 會等該工作結束才送出；Undertow 會在期限到達時立即送出。
 - 等待延遲或轉送回應期間，client 若先斷線，名額會保留到回應送出或期限到達。

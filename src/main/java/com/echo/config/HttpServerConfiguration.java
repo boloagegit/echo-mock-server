@@ -6,10 +6,13 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.ServletRequest;
 import jakarta.servlet.ServletResponse;
+import org.apache.coyote.http2.Http2Protocol;
 import org.apache.tomcat.util.buf.EncodedSolidusHandling;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnThreading;
+import org.springframework.boot.autoconfigure.thread.Threading;
 import org.springframework.boot.autoconfigure.web.ServerProperties;
 import org.springframework.boot.autoconfigure.web.servlet.UndertowServletWebServerFactoryCustomizer;
 import org.springframework.boot.web.embedded.tomcat.TomcatServletWebServerFactory;
@@ -73,8 +76,24 @@ public final class HttpServerConfiguration {
                     connector.setEncodedSolidusHandling(EncodedSolidusHandling.PASS_THROUGH.getValue());
                     connector.setProperty("maxHeaderCount", "200");
                     connector.setProperty("useKeepAliveResponseHeader", "false");
+                    // Tomcat's default of 8 KB takes 32 system calls for a 256 KB response and costs a third of the
+                    // throughput; larger buffers than this gain nothing. Each open connection holds one.
+                    connector.setProperty("socket.directBuffer", "true");
+                    connector.setProperty("socket.appWriteBufSize", "32768");
+                    // Tomcat takes DATA frames below 1 KB for an attack and cuts the connection, but curl sends many
+                    // of them in an upload of a few megabytes. Only floods of empty frames are still refused.
+                    for (var upgrade : connector.findUpgradeProtocols()) {
+                        if (upgrade instanceof Http2Protocol http2) http2.setOverheadDataThreshold(2);
+                    }
                 });
             };
+        }
+
+        /** With virtual threads enabled (Java 21), Spring Boot's own choice stays in place. */
+        @Bean
+        @ConditionalOnThreading(Threading.PLATFORM)
+        TomcatRequestPool tomcatRequestPool(ServerProperties serverProperties) {
+            return new TomcatRequestPool(serverProperties.getTomcat().getThreads().getMax());
         }
 
         @Bean
