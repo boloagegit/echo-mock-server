@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
@@ -38,6 +39,7 @@ import static org.mockito.Mockito.doAnswer;
         "echo.http.native.workers=1", "echo.http.native.max-requests=1", "echo.jms.enabled=false"})
 class NativeHttpRunningWorkIntegrationTest extends BaseIntegrationTest {
     @LocalServerPort int port;
+    @Value("${echo.http.server}") String server;
     @Autowired NativeHttpResources resources;
     @Autowired com.echo.service.HttpOutboundForwarder forwarder;
     @Autowired HttpTargetConnectionService targets;
@@ -152,8 +154,13 @@ class NativeHttpRunningWorkIntegrationTest extends BaseIntegrationTest {
             var reply = client.sendAsync(request("/blocked").POST(HttpRequest.BodyPublishers.ofString("x".repeat(65536)))
                     .build(), HttpResponse.BodyHandlers.ofString());
             assertThat(entered.await(3, TimeUnit.SECONDS)).isTrue();
-            assertThat(reply.get(5, TimeUnit.SECONDS).statusCode()).isEqualTo(504);
-            assertThat(resources.workers.getActiveCount()).isEqualTo(1);
+            if (server.equals("tomcat")) {
+                // The thread that must answer is the one still working, so the 504 follows the release.
+                await().pollDelay(Duration.ofMillis(3500)).until(() -> !reply.isDone());
+            } else {
+                assertThat(reply.get(5, TimeUnit.SECONDS).statusCode()).isEqualTo(504);
+                assertThat(resources.workers.getActiveCount()).isEqualTo(1);
+            }
             assertThat(resources.active()).as("unfinished work still owns the admission slot").isEqualTo(1);
             assertThat(resources.bufferedBytes()).as("unfinished work still owns its body").isGreaterThanOrEqualTo(65536);
             assertThat(client.send(request("/available").build(), HttpResponse.BodyHandlers.ofString()).statusCode())
@@ -164,6 +171,7 @@ class NativeHttpRunningWorkIntegrationTest extends BaseIntegrationTest {
                 assertThat(resources.active()).isZero();
                 assertThat(resources.bufferedBytes()).isZero();
             });
+            assertThat(reply.get(1, TimeUnit.SECONDS).statusCode()).isEqualTo(504);
             assertThat(downstreamCalls).hasValue(0);
             var recovered = client.send(request("/available").build(), HttpResponse.BodyHandlers.ofString());
             assertThat(recovered.statusCode()).isEqualTo(200);

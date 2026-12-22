@@ -1,5 +1,6 @@
 package com.echo.controller;
 
+import com.echo.config.TomcatConnection;
 import com.echo.diagnostics.TransactionDiagnostics;
 import com.echo.diagnostics.TransactionDiagnostics.Trace;
 import com.echo.entity.Protocol;
@@ -161,7 +162,7 @@ public class UniversalMockController {
         Trace trace = diagnostics == null ? Trace.NONE : diagnostics.begin("SSE");
         try {
             return sseHandler.handle(toMockRequest(request, body, trace), response,
-                    captureConnectionReset(response), () -> handleRequest(request, response, body));
+                    captureConnectionReset(request, response), () -> handleRequest(request, response, body));
         } catch (RuntimeException error) {
             trace.failure("SSE_PREPARATION_FAILED", error);
             trace.end("PREPARATION_FAILED");
@@ -182,7 +183,8 @@ public class UniversalMockController {
 
     private MockRequest toMockRequest(HttpServletRequest request, String body, Trace trace) {
         String rawPath = request.getRequestURI().replaceFirst("^/mock", "");
-        Map<String, String> requestHeaders = new HashMap<>();
+        Map<String, String> requestHeaders = TomcatConnection.closer(request) == null
+                ? new HashMap<>() : TomcatConnection.newHeaderMap();
         Enumeration<String> headerNames = request.getHeaderNames();
         while (headerNames.hasMoreElements()) {
             String name = headerNames.nextElement();
@@ -227,7 +229,7 @@ public class UniversalMockController {
         // 2. Mock is completed directly; the actual downstream I/O uses non-blocking client.
         CompletableFuture<PipelineResult> pipelineFuture =
                 httpMockPipeline.executeAsync(mockRequest).toCompletableFuture();
-        Runnable connectionReset = captureConnectionReset(httpResponse);
+        Runnable connectionReset = captureConnectionReset(request, httpResponse);
 
         // Ordinary mock/404 responses already complete on the current thread. Return directly to avoid allocating an MVC async context,
         // DeferredResult, and callbacks; forwarding and delayed replies retain the existing asynchronous flow.
@@ -350,13 +352,14 @@ public class UniversalMockController {
         if (task != null) task.cancel(false);
     }
 
-    private Runnable captureConnectionReset(HttpServletResponse response) {
+    private Runnable captureConnectionReset(HttpServletRequest request, HttpServletResponse response) {
         ServletRequestContext requestContext = ServletRequestContext.current();
         if (requestContext != null) {
             ServerConnection connection = requestContext.getExchange().getConnection();
             return () -> closeTransportConnection(connection);
         }
-        return () -> closeResponseStream(response);
+        Runnable tomcat = TomcatConnection.closer(request);
+        return tomcat != null ? tomcat : () -> closeResponseStream(response);
     }
 
     private void closeTransportConnection(ServerConnection connection) {

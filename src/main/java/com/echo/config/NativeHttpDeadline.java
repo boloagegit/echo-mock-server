@@ -10,7 +10,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
 /** One deadline from admission through response delivery, including queued work and uploads. */
-final class NativeHttpDeadline {
+final class NativeHttpDeadline implements NativeHttpResources.Deadline {
     private static final byte[] TIMEOUT_BODY = "Request timeout".getBytes(StandardCharsets.UTF_8);
     private final HttpServerExchange exchange;
     private final NativeHttpResources.Lease lease;
@@ -62,7 +62,8 @@ final class NativeHttpDeadline {
         }
     }
 
-    boolean expired() {
+    @Override
+    public boolean expired() {
         // Stage guards must not depend on an I/O timer getting CPU time first.
         return expired || System.nanoTime() - deadlineNanos >= 0;
     }

@@ -60,6 +60,7 @@ echo:
   http:
     alias: HTTP                 # HTTP 協定顯示名稱
     transport: native           # 預設加速；ECHO_HTTP_TRANSPORT=servlet 可切回原入口
+    server: undertow            # 內嵌 HTTP 伺服器；ECHO_HTTP_SERVER=tomcat 可改用 Tomcat
   stats:
     retention-days: 7           # 統計資料保留天數
   request-log:
@@ -110,6 +111,8 @@ echo:
 ## HTTP 加速
 
 原生 HTTP/1.1 路徑已預設啟用，可調整的預設上限為單筆請求或回應本文 10 MiB、512 筆進行中請求、128 MiB 估計緩衝容量。特殊請求與自訂 Servlet 擴充保留 Servlet 處理。設定 `ECHO_HTTP_TRANSPORT=servlet` 後重啟可切回原入口。限制、逾時、觀測與相容性見 [HTTP 加速](../native-http.md)，I/O 執行緒設定見 [HTTP I/O 調校](../http-io-tuning.md)。
+
+預設的內嵌伺服器是 Undertow。設定 `ECHO_HTTP_SERVER=tomcat` 後重啟會改用 Tomcat，規則、資料、容量限制與加速路徑都相同；移除這個變數即可切回。Tomcat 請用 `SERVER_TOMCAT_*` 調整，`SERVER_UNDERTOW_THREADS_*` 對它沒有作用；本文上限 `SERVER_UNDERTOW_MAX_HTTP_POST_SIZE` 則兩者共用。呼叫端會看到少數差異，主要是 `Host` 名稱最後一段含底線（例如 `echo_mock`）會被 Tomcat 拒絕，以及狀態列不含說明文字。完整清單見 [HTTP 加速路徑](../native-http.md#改用-tomcat)。
 
 ## 管理查詢容量與 JMS 目標設定
 

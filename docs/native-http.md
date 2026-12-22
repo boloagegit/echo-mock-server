@@ -1,6 +1,6 @@
 # HTTP 加速路徑
 
-一般發行檔預設啟用 Undertow 原生 HTTP/1.1 adapter（`echo.http.transport=native`）；不需要額外建置或啟動參數，也不包含 Jetty/Tomcat 比較用依賴。
+一般發行檔預設啟用 Undertow 原生 HTTP/1.1 adapter（`echo.http.transport=native`）；不需要額外建置或啟動參數。發行檔另外包含 Tomcat，只有明確設定才會啟用，見[改用 Tomcat](#改用-tomcat)。
 
 ```sh
 java -jar echo-server.jar
@@ -26,6 +26,42 @@ Remove-Item Env:ECHO_HTTP_TRANSPORT -ErrorAction SilentlyContinue
 `http.server.requests` 使用 Micrometer Observation，保留 method、uri、status、exception、outcome 標籤。設定 tracing bridge 時，標準 receiver tracing handler 能延續傳入的 trace parent；工作執行緒會開啟並關閉對應 scope。這不代表新增了下游 HTTP client span 或 exporter。預設發行檔沒有加入 tracing exporter。
 
 TLS、壓縮與 graceful shutdown 使用 Spring Boot 原本的 Undertow 設定。正常關機會等待已接受的請求，並拒絕後續新請求；超過應用設定的關機期限仍可強制關閉。
+
+## 改用 Tomcat
+
+Spring Boot 4 不再支援 Undertow，因此 Echo 提供 Tomcat 作為可選的伺服器，讓各部署先行試用。預設仍是 Undertow。
+
+```sh
+ECHO_HTTP_SERVER=tomcat java -jar echo-server.jar
+```
+
+PowerShell 使用 `$env:ECHO_HTTP_SERVER = 'tomcat'`。移除設定後重啟即可切回，資料與規則格式相同。只接受 `undertow` 與 `tomcat`，其他值會讓啟動失敗。
+
+`echo.http.transport`、`echo.http.native.*` 與 `echo.http.request-timeout-ms` 在兩種伺服器上意義相同：一般 mock 請求走加速路徑，特殊請求走 Servlet，容量不足、過大與逾時回相同的狀態碼。`server.undertow.max-http-post-size` 仍是整體本文上限，匯入上限與說明訊息也相同。同時處理的請求數由 `server.tomcat.threads.max` 決定（預設 200）；執行緒依負載建立與回收，`server.tomcat.threads.min-spare` 與 `server.tomcat.threads.max-queue-capacity` 沒有作用。
+
+執行方式的差異：
+
+- 立即回應的請求由 Tomcat 執行緒直接處理；`echo.http.native.workers` 只負責送出延遲與轉送的回應。
+- Echo 以 `ForkJoinPool` 取代 Tomcat 內建的執行緒池，讓剛忙完、CPU 快取還熱的執行緒接下一個請求，減少執行緒之間的換手；啟用虛擬執行緒時（需要 Java 21）改用 Spring Boot 的設定。
+- 回應每次最多寫出 32 KB（Tomcat 預設 8 KB），大型回應因此快很多。每條連線約使用 40 KB 的直接記憶體；同時保持上萬條連線時，請用 `-XX:MaxDirectMemorySize` 預留空間。
+- 上傳與下載使用阻塞 I/O，緩慢的 client 會占用一條執行緒。連續 `server.tomcat.connection-timeout` 沒有進展（預設等於 `echo.http.request-timeout-ms`）或超過總期限時中斷連線，因此卡住的連線最久可能占用約兩倍期限。
+- 規則處理本身超過期限時，504 會等該工作結束才送出；Undertow 會在期限到達時立即送出。
+- 等待延遲或轉送回應期間，client 若先斷線，名額會保留到回應送出或期限到達。
+- 正常關機時立即停止接受新連線；Undertow 會保留連接埠並回 503。已接受的請求兩者都會處理完。
+
+呼叫端可能看到的差異：
+
+- `Host` 名稱最後一段含底線（例如容器名稱 `echo_mock`）、或含連續的點、或以連字號開頭結尾時，Tomcat 回 400，Undertow 接受。
+- 狀態列沒有說明文字，例如 `HTTP/1.1 200` 而不是 `HTTP/1.1 200 OK`。
+- 標頭名稱以小寫呈現在請求紀錄，並以小寫轉送給下游。範本與條件不分大小寫，`{{request.headers.X-Name}}` 仍可使用。
+- 規則自訂 `Content-Type` 時只送出一個標頭，沒有寫 charset 的值可能補上 `;charset=UTF-8`；Undertow 會同時送出自動判斷的值與自訂值。
+- 規則自訂的 `Transfer-Encoding` 由 Tomcat 決定，不會重複送出。非 Latin-1 字元的自訂標頭值不會送出；Undertow 會送出亂碼。
+- 可壓縮的回應多一個 `Vary: accept-encoding`。
+- 伺服器直接拒絕的錯誤請求帶有簡短的 HTML 說明，Undertow 則沒有本文；過長的網址回 414 而不是 400。
+- 罕見或不合規範的請求，狀態碼可能不同：不認得的 `Expect` 回 417、`CONNECT` 與不認得的 `Transfer-Encoding` 回 501、完整網址的主機與 `Host` 不一致回 400；同時帶有 `Content-Length` 與 `Transfer-Encoding` 的請求會接受並以後者為準，Undertow 則回 400。
+- 登入的 `JSESSIONID` cookie 多了 `HttpOnly`。
+
+以同一組測試驗證 Tomcat：`./gradlew test -PhttpServer=tomcat`。
 
 ## 相容性
 

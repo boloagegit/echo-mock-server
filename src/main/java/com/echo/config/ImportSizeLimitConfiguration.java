@@ -10,6 +10,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.security.SecurityProperties;
 import org.springframework.boot.autoconfigure.web.servlet.MultipartProperties;
 import org.springframework.boot.web.embedded.undertow.UndertowServletWebServerFactory;
@@ -17,6 +18,7 @@ import org.springframework.boot.web.server.WebServerFactoryCustomizer;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.Ordered;
 import org.springframework.http.MediaType;
 import org.springframework.util.unit.DataSize;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -88,6 +90,16 @@ public class ImportSizeLimitConfiguration {
                 info.addInitialHandlerChainWrapper(next -> new RaiseEntityLimit(next, limits)));
     }
 
+    /** Tomcat counterpart of the handler above. It also applies the server-wide limit, which Tomcat lacks. */
+    @Bean
+    @ConditionalOnProperty(name = "echo.http.server", havingValue = "tomcat")
+    FilterRegistrationBean<RequestBodyLimitFilter> requestBodyLimitFilter(Limits limits,
+            @Value("${server.undertow.max-http-post-size:-1B}") DataSize serverLimit) {
+        var registration = new FilterRegistrationBean<>(new RequestBodyLimitFilter(serverLimit.toBytes(), limits));
+        registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 3);
+        return registration;
+    }
+
     @Bean
     FilterRegistrationBean<OncePerRequestFilter> importSizeLimitFilter(Limits limits) {
         var registration = new FilterRegistrationBean<OncePerRequestFilter>(new ExplainFilter(limits));
@@ -109,6 +121,12 @@ public class ImportSizeLimitConfiguration {
 
     private static long bytes(DataSize size) {
         return size == null ? -1 : size.toBytes();
+    }
+
+    /** Largest refused body that is still read and discarded, see {@link #DRAIN_LIMIT_FACTOR}. */
+    static long drainable(long limit) {
+        return Math.max(MIN_DRAIN_BYTES, limit > Long.MAX_VALUE / DRAIN_LIMIT_FACTOR
+                ? Long.MAX_VALUE : limit * DRAIN_LIMIT_FACTOR);
     }
 
     /** JSON body for a 413: {@code code}, {@code error} and {@code maxBytes}. */
@@ -164,9 +182,7 @@ public class ImportSizeLimitConfiguration {
          * 100-continue, are answered at once and the connection is closed.
          */
         private static void rejectDeclaredLength(HttpServerExchange exchange, long length, long limit, String body) {
-            long drainable = Math.max(MIN_DRAIN_BYTES, limit > Long.MAX_VALUE / DRAIN_LIMIT_FACTOR
-                    ? Long.MAX_VALUE : limit * DRAIN_LIMIT_FACTOR);
-            if (length > drainable || HttpContinue.requiresContinueResponse(exchange)) {
+            if (length > drainable(limit) || HttpContinue.requiresContinueResponse(exchange)) {
                 exchange.setPersistent(false);
                 sendTooLarge(exchange, body);
                 return;
@@ -230,7 +246,8 @@ public class ImportSizeLimitConfiguration {
     /** Spring's own exception, or the servlet container's (Undertow/Tomcat) size-limit exceptions. */
     static boolean isSizeLimitFailure(Throwable error) {
         for (Throwable current = error; current != null; current = current.getCause()) {
-            if (current instanceof MaxUploadSizeExceededException) return true;
+            if (current instanceof MaxUploadSizeExceededException
+                    || current instanceof RequestBodyLimitFilter.BodyTooLargeException) return true;
             String name = current.getClass().getSimpleName();
             if (name.equals("FileTooLargeException") || name.equals("RequestTooBigException")
                     || name.equals("FileSizeLimitExceededException") || name.equals("SizeLimitExceededException")) {

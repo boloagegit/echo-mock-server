@@ -29,6 +29,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.KeyStore;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.zip.GZIPInputStream;
@@ -109,7 +111,7 @@ class NativeHttpTlsIntegrationTest {
 
     @Test
     void http2RetainsServletStreamHandlingOnTheSameTlsServer() throws Exception {
-        assertThat(((org.springframework.boot.web.embedded.undertow.UndertowServletWebServerFactory) serverFactory)
+        assertThat(((org.springframework.boot.web.server.AbstractConfigurableWebServerFactory) serverFactory)
                 .getHttp2().isEnabled()).isTrue();
         // Undertow's ALPN compatibility check requires the TLS 1.2 HTTP/2 cipher in
         // ClientHello even when TLS 1.3 is ultimately negotiated.
@@ -122,6 +124,29 @@ class NativeHttpTlsIntegrationTest {
         assertThat(response.statusCode()).isEqualTo(200);
         assertThat(response.body()).isEqualTo("h2-correct");
         assertThat(nativeRequests()).isEqualTo(before);
+    }
+
+    @Test
+    void http2AcceptsUploadsSentInManyTinyFrames() throws Exception {
+        HttpClient client = client("TLSv1.3,TLSv1.2", HttpClient.Version.HTTP_2);
+        String body = "0123456789abcdef".repeat(8192);
+        byte[] rule = json.writeValueAsBytes(Map.of("protocol", "HTTP", "matchKey", "/tls-http2-upload",
+                "method", "GET", "status", 200, "responseBody", body));
+        // curl, for example, sends tiny frames whenever the flow-control window is nearly used up.
+        var frames = new ArrayList<byte[]>();
+        for (int start = 0; start < rule.length; ) {
+            int end = Math.min(rule.length, start + (frames.size() < 200 ? 10 : 16384));
+            frames.add(Arrays.copyOfRange(rule, start, end));
+            start = end;
+        }
+        var created = client.send(request("/api/admin/rules").header("Authorization", "Basic YWRtaW46YWRtaW4=")
+                .header("Content-Type", "application/json").header("Accept", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofByteArrays(frames)).build(), HttpResponse.BodyHandlers.ofString());
+        assertThat(created.version()).isEqualTo(HttpClient.Version.HTTP_2);
+        assertThat(created.statusCode()).isEqualTo(201);
+        var response = client.send(request("/mock/tls-http2-upload").build(), HttpResponse.BodyHandlers.ofString());
+        assertThat(response.version()).isEqualTo(HttpClient.Version.HTTP_2);
+        assertThat(response.body()).isEqualTo(body);
     }
 
     @Test

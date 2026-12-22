@@ -124,4 +124,10 @@
         <Class name="com.echo.pipeline.AbstractMockPipeline$StableSelection"/>
         <Method name="candidates"/>
     </Match>
+    <!-- The Servlet contract requires the same stream object on every call. -->
+    <Match>
+        <Bug pattern="EI_EXPOSE_REP"/>
+        <Class name="com.echo.config.RequestBodyLimitFilter$LimitedRequest"/>
+        <Method name="getInputStream"/>
+    </Match>
 </FindBugsFilter>
