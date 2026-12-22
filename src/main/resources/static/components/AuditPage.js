@@ -310,7 +310,7 @@ const AuditPage = {
                         <ui-badge class="badge" :class="'badge-'+row.log.action?.toLowerCase()">{{auditActionLabel(row.log.action)}}</ui-badge>
                         <span class="audit-target__operator cell-subtle">{{row.log.operator}}</span>
                       </div>
-                      <span class="audit-target__name" :class="{'is-deleted': row.log.action==='DELETE', 'is-unnamed': !row.view.named}">{{row.view.name}}</span>
+                      <span class="audit-target__name" :class="{'is-deleted': row.log.action==='DELETE', 'is-unnamed': !row.view.named, 'is-path': row.view.name.startsWith('/')}">{{row.view.name}}</span>
                       <span class="audit-target__meta">
                         <span v-if="row.view.protocol" class="audit-proto" :class="'is-' + row.view.protocol.toLowerCase()">{{row.view.protocolLabel}}</span>
                         <span class="audit-target__meta-text">{{row.view.meta.join(' · ')}}</span>
@@ -350,7 +350,7 @@ const AuditPage = {
         </workspace-pagination>
       </div>
 
-      <ui-detail-drawer class="audit-detail-drawer" :open="held.open" :title="shownLog ? targetName(shownLog) : ''"
+      <ui-detail-drawer class="audit-detail-drawer" :class="{'has-path-title': shownLog && targetName(shownLog).startsWith('/')}" :open="held.open" :title="shownLog ? targetName(shownLog) : ''"
         :subtitle="shownLog ? targetType(shownLog) + ' · ' + targetId(shownLog) : ''"
         :loading="held.waiting" :stale="held.stale" :has-prev="selectedIndex > 0" :has-next="selectedIndex >= 0 && selectedIndex < pagedAudit.length - 1"
         @close="selectedLog && $emit('toggle-audit-detail', selectedLog)" @prev="stepDetail(-1)" @next="stepDetail(1)">

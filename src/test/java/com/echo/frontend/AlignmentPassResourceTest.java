@@ -17,7 +17,7 @@ class AlignmentPassResourceTest {
 
         // main padding 16px + 48px header → centre 40px; the boot shell paints the mark at the same spot.
         assertThat(console)
-                .contains(".sidebar-header { min-height: 64px; padding: 16px 12px 0 22px; align-items: center }")
+                .contains(".sidebar-header { min-height: 64px; padding: 16px 13px 0 22px; align-items: center }")
                 .contains(".boot-shell__sidebar { padding: 24px 12px 0 22px }")
                 .contains(".service-status { padding-inline: 9px }")
                 .contains(".user-trigger { padding-inline: 9px }");
@@ -77,9 +77,23 @@ class AlignmentPassResourceTest {
     @Test
     void editorPanesKeepEqualSpaceAroundTheDivider() throws IOException {
         assertThat(text("console.css"))
-                .contains(".rule-left { padding-inline-end: max(0px, calc(var(--editor-pane-inline) - 10px)) }")
+                .contains(".rule-left { padding-inline-end: max(0px, calc(var(--editor-pane-inline) - var(--scrollbar-gutter))) }")
+                .contains(".rule-right { margin-inline-end: calc(-1 * var(--scrollbar-gutter)) }")
                 .contains(".rule-editor .rule-pane-heading { flex-wrap: wrap; row-gap: var(--space-sm) }")
                 .contains(".ui-detail-drawer__actions .ui-row-menu { margin-inline-end: -8px }");
+    }
+
+    @Test
+    void reservedScrollbarLanesDoNotMakeOneSideWider() throws IOException {
+        assertThat(text("style.css")).contains("--scrollbar-size: 6px;").contains("--scrollbar-gutter: 10px;");
+        assertThat(text("ui-boot.js"))
+                .contains("scrollbar-width:thin")
+                .contains("root.style.setProperty('--scrollbar-gutter', (probe.offsetWidth - probe.clientWidth) + 'px');");
+        assertThat(text("console.css"))
+                .contains(".card-table-body .data-table tr > :last-child:not([colspan]) { padding-inline-end: max(0px, calc(var(--space-md) - var(--scrollbar-gutter))) }")
+                .contains(".page-scroll { scrollbar-gutter: stable; margin-inline-end: calc(-1 * var(--scrollbar-size)) }")
+                .contains(".ui-detail-drawer__body { scrollbar-gutter: stable; padding-inline-end: calc(20px - var(--scrollbar-size)) }")
+                .contains(".modal-header .close-btn:last-child,\n.modal-header .modal-close { margin-inline-end: -8px }");
     }
 
     @Test
