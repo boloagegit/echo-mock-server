@@ -58,6 +58,7 @@ public class RuleApplyContractService {
                     field("spec.protocol", "string", PROTOCOLS, null, null, null, null, null, null, "ALWAYS", null, false),
                     field("spec.targetHost", "string", null, null, null, 255, null, HTTP_ONLY, null, null, null, false),
                     field("spec.matchKey", "string", null, null, null, 255, null, null, null, "ALWAYS", null, false),
+                    field("spec.pathTemplate", "boolean", null, null, null, null, true, HTTP_ONLY, null, null, null, false),
                     field("spec.method", "string", HTTP_METHODS, null, null, null, null, HTTP_ONLY, null, "HTTP", null, false),
                     field("spec.bodyCondition", "string", null, null, null, null, null, null, null, null, null, false),
                     field("spec.queryCondition", "string", null, null, null, 500, null, HTTP_ONLY, null, null, null, false),
@@ -336,6 +337,7 @@ public class RuleApplyContractService {
     private void validateJmsSpec(RuleApplyDocument.Spec spec) {
         rejectPresent("spec.targetHost", spec.getTargetHost(), "JMS");
         rejectPresent("spec.method", spec.getMethod(), "JMS");
+        rejectPresent("spec.pathTemplate", spec.getPathTemplate(), "JMS");
         rejectPresent("spec.queryCondition", spec.getQueryCondition(), "JMS");
         rejectPresent("spec.headerCondition", spec.getHeaderCondition(), "JMS");
         rejectPresent("spec.status", spec.getStatus(), "JMS");

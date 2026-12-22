@@ -6,6 +6,7 @@ import com.echo.entity.HttpRule;
 import com.echo.entity.Protocol;
 import com.echo.entity.Response;
 import com.echo.repository.HttpRuleRepository;
+import com.sun.net.httpserver.HttpServer;
 import net.jqwik.api.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -13,7 +14,12 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
@@ -68,6 +74,37 @@ class HttpProtocolHandlerTest {
         RuleDto dto = buildDto(null);
         HttpRule rule = (HttpRule) handler.fromDto(dto);
         assertThat(rule.getSseEnabled()).isFalse();
+    }
+
+    // --- path variables ---
+
+    @Test
+    void toDto_showsPathTemplateOnlyWhenThePathHasVariables() {
+        assertThat(handler.toDto(HttpRule.builder().matchKey("/users").pathTemplate(true).build(), null, false)
+                .getPathTemplate()).isNull();
+        assertThat(handler.toDto(HttpRule.builder().matchKey("/users/{id}").build(), null, false)
+                .getPathTemplate()).isFalse();
+        assertThat(handler.toDto(HttpRule.builder().matchKey("/users/{id}").pathTemplate(true).build(), null, false)
+                .getPathTemplate()).isTrue();
+    }
+
+    @Test
+    void testRule_requestsASamplePathWhenVariablesStandForAnyValue() throws Exception {
+        List<String> paths = new CopyOnWriteArrayList<>();
+        HttpServer server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+        server.createContext("/", exchange -> {
+            paths.add(exchange.getRequestURI().getRawPath());
+            exchange.sendResponseHeaders(204, -1);
+            exchange.close();
+        });
+        server.start();
+        try {
+            handler.testRule(HttpRule.builder().matchKey("/users/{id}/orders").method("GET").pathTemplate(true).build(),
+                    new HashMap<>(Map.of("serverPort", server.getAddress().getPort())));
+        } finally {
+            server.stop(0);
+        }
+        assertThat(paths).containsExactly("/mock/users/id/orders");
     }
 
     // --- round-trip test ---

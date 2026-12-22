@@ -64,9 +64,16 @@ public class HttpRule extends BaseRule {
     /** 
      * URI path matching pattern
      * <p>Supports wildcards: /api/* matches /api/users, /api/orders, and so on.
+     * With {@link #pathTemplate}, /users/{id}/orders matches /users/1/orders, /users/abc/orders, and so on.
      */
     @Column(nullable = false)
     private String matchKey;
+
+    /**
+     * Whether {@code {name}} in matchKey stands for any value.
+     * <p>Null on rules stored before this existed: their braces stay plain text, so an upgrade does not change what they match.
+     */
+    private Boolean pathTemplate;
 
     /** 
      * HTTP method

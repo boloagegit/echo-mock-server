@@ -47,6 +47,18 @@ class RuleApplyMapperTest {
     }
 
     @Test
+    void keepsThePathTemplateSettingOfHttpRules() {
+        RuleDto dto = RuleDto.builder().protocol(Protocol.HTTP).matchKey("/users/{id}").pathTemplate(false).build();
+
+        RuleApplyDocument document = mapper.fromRuleDto(dto);
+
+        assertThat(document.getSpec().getPathTemplate()).isFalse();
+        assertThat(mapper.toRuleDto(document).getPathTemplate()).isFalse();
+        dto.setProtocol(Protocol.JMS);
+        assertThat(mapper.fromRuleDto(dto).getSpec().getPathTemplate()).isNull();
+    }
+
+    @Test
     void preservesTextBodyWhenRoundTripping() {
         RuleDto dto = RuleDto.builder()
                 .id("997a9b59-e57a-4777-9522-580cf38a5422")

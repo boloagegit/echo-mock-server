@@ -342,7 +342,7 @@ class ListRefinementResourceTest {
             assertThat(messages.path("modal").path("forwardSpecificConnection").asText()).isNotBlank();
             String priority = messages.path("help").path("diagramPriority").asText();
             assertThat(priority.indexOf("1.")).isLessThan(priority.indexOf("2."));
-            assertThat(priority).contains(locale.startsWith("zh") ? "精確路徑" : "Exact paths");
+            assertThat(priority).contains(locale.startsWith("zh") ? "精確路徑" : "exact paths");
         }
     }
 
@@ -734,7 +734,7 @@ class ListRefinementResourceTest {
     void unconditionalRulesArePresentedAsIntentionalDefaultMatches() throws IOException {
         assertThat(text("i18n/zh-TW.json")).contains("\"noCondition\": \"預設匹配\"");
         assertThat(text("i18n/en.json")).contains("\"noCondition\": \"Default match\"");
-        assertThat(text("composables/useI18n.js")).contains("/i18n/${lang}.json?v=20261211.1");
+        assertThat(text("composables/useI18n.js")).contains("/i18n/${lang}.json?v=20261222.1");
     }
 
     @Test

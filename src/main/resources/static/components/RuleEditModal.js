@@ -538,6 +538,11 @@ const RuleEditModal = {
             }
             return null;
         });
+        const pathHasVariables = Vue.computed(() => hasPathVariables(props.form.matchKey));
+        const togglePathTemplate = () => { props.form.pathTemplate = props.form.pathTemplate === false; };
+        const pathTemplateHint = Vue.computed(() => props.form.pathTemplate === false
+            ? t('modal.pathTemplateOffHint')
+            : t('modal.pathTemplateOnHint', { path: fillPathVariables(props.form.matchKey, '123') }));
         const forwardSourceSummary = Vue.computed(() => {
             if (props.form.protocol === 'JMS') return props.form.matchKey || '*';
             const method = props.form.method || 'GET';
@@ -678,6 +683,7 @@ const RuleEditModal = {
             responsePickerFilterOptions, setResponseMode,
             ruleModeDescription, faultEnabled, faultBehaviorHint, faultConnectionResetLabel,
             selectedForwardTarget, forwardSourceSummary, forwardTargetLabel, forwardDestinationUrl,
+            pathHasVariables, pathTemplateHint, togglePathTemplate, ruleTestPath,
             forwardOverridesCount, forwardOverridePath,
             forwardSetHeaderRows, addForwardSetHeader, removeForwardSetHeader, syncForwardSetHeaders, forwardRemoveHeadersText,
             forwardSetQueryRows, addForwardSetQuery, removeForwardSetQuery, syncForwardSetQuery, forwardRemoveQueryText,
@@ -754,7 +760,14 @@ const RuleEditModal = {
                                     <div v-if="formErrors.method" class="invalid-feedback validation-message--visible">{{formErrors.method}}</div>
                                 </div>
                                 <div class="form-group form-group--tight">
-                                    <label class="form-label" for="rule-http-path">{{t('modal.pathLabel')}} <span class="required">*</span></label>
+                                    <div class="rule-path-label">
+                                        <label class="form-label" for="rule-http-path">{{t('modal.pathLabel')}} <span class="required">*</span></label>
+                                        <span v-if="pathHasVariables" class="rule-switch" :title="pathTemplateHint" @click="togglePathTemplate">
+                                            <ui-toggle :checked="form.pathTemplate!==false" :aria-label="t('modal.pathTemplate')" @toggle="togglePathTemplate"></ui-toggle>
+                                            <span>{{t('modal.pathTemplate')}}</span>
+                                        </span>
+                                        <span v-else class="rule-path-hint">{{t('modal.pathHint')}}</span>
+                                    </div>
                                     <input id="rule-http-path" class="form-control rule-path-input" v-model="form.matchKey" :class="{'is-invalid':formErrors.matchKey}" placeholder="/api/users/{id}">
                                     <div v-if="formErrors.matchKey" class="invalid-feedback validation-message--visible">{{formErrors.matchKey}}</div>
                                 </div>
@@ -1334,7 +1347,7 @@ const RuleEditModal = {
                                 <div class="rule-test-target-primary">
                                     <template v-if="form.protocol==='HTTP'">
                                         <ui-badge class="badge badge-method" :data-method="form.method||'GET'">{{form.method||'GET'}}</ui-badge>
-                                        <code>/mock{{form.matchKey==='*'?'/test':form.matchKey}}</code>
+                                        <code>/mock{{ruleTestPath(form)}}</code>
                                     </template>
                                     <template v-else>
                                         <ui-badge class="badge badge-jms">JMS</ui-badge>

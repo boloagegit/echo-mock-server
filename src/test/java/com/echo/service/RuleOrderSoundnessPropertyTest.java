@@ -27,8 +27,8 @@ import static org.mockito.Mockito.when;
  */
 class RuleOrderSoundnessPropertyTest {
 
-    private static final List<String> PATHS = List.of("/orders", "/orders/1", "/orders/*", "/items", "*");
-    private static final List<String> REQUEST_PATHS = List.of("/orders", "/orders/1", "/orders/2", "/items", "/other");
+    private static final List<String> PATHS = List.of("/orders", "/orders/1", "/orders/*", "/orders/{id}", "/{any}", "/orders/{id}/*", "/items", "*");
+    private static final List<String> REQUEST_PATHS = List.of("/orders", "/orders/1", "/orders/2", "/orders/2/x", "/items", "/other");
     private static final List<String> METHODS = List.of("GET", "POST");
     private static final List<String> HOSTS = List.of("a.test", "b.test");
     private static final List<String> BODIES = List.of("{\"a\":1}", "{\"a\":2}", "{\"b\":1}");
@@ -50,8 +50,7 @@ class RuleOrderSoundnessPropertyTest {
         for (String host : HOSTS) {
             for (String method : METHODS) {
                 for (String path : REQUEST_PATHS) {
-                    List<HttpRule> candidates = snapshot.candidates(host, method).stream()
-                            .filter(rule -> matchesPath(rule.getMatchKey(), path)).toList();
+                    List<HttpRule> candidates = snapshot.candidates(host, method, path);
                     for (String body : BODIES) {
                         // Situation status tries both: Situation-bound rules may pass or be ignored
                         for (boolean gateOpen : List.of(true, false)) {
@@ -74,13 +73,6 @@ class RuleOrderSoundnessPropertyTest {
                 rule -> gateOpen || !RuleOrderAnalyzer.gated(rule),
                 rule -> matcher.matchesPrepared(rule.getMatchSpec(), rule.getBodyCondition(), null, null,
                         prepared, null, Map.of())).selected();
-    }
-
-    private static boolean matchesPath(String pattern, String path) {
-        if ("*".equals(pattern) || pattern.equals(path)) {
-            return true;
-        }
-        return pattern.endsWith("/*") && path.startsWith(pattern.substring(0, pattern.length() - 1));
     }
 
     private static final RuleSelector.Traits<HttpRule> TRAITS = new RuleSelector.Traits<>() {
@@ -106,7 +98,7 @@ class RuleOrderSoundnessPropertyTest {
                 Arbitraries.of(false, false, false, true),
                 Arbitraries.integers().between(0, 3)
         ).as((path, method, host, priority, condition, gated, minutes) -> {
-            HttpRule built = HttpRule.builder().matchKey(path).method(method.isEmpty() ? null : method)
+            HttpRule built = HttpRule.builder().matchKey(path).pathTemplate(true).method(method.isEmpty() ? null : method)
                     .targetHost(host).priority(priority).bodyCondition(condition.isEmpty() ? null : condition)
                     .enabled(true).createdAt(LocalDateTime.of(2026, 1, 1, 0, minutes)).build();
             if (gated) {

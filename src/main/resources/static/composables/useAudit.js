@@ -217,7 +217,7 @@ const useAudit = (deps) => {
 
     // --- Field labels and formatting ---
     const AUDIT_FIELD_LABELS = () => ({
-        matchKey: t('auditFields.matchKey'), targetHost: t('auditFields.targetHost'), method: t('auditFields.method'),
+        matchKey: t('auditFields.matchKey'), pathTemplate: t('modal.pathTemplate'), targetHost: t('auditFields.targetHost'), method: t('auditFields.method'),
         bodyCondition: t('auditFields.bodyCondition'), queryCondition: t('auditFields.queryCondition'), headerCondition: t('auditFields.headerCondition'),
         httpStatus: t('auditFields.httpStatus'), httpHeaders: t('auditFields.httpHeaders'), delayMs: t('auditFields.delayMs'),
         priority: t('auditFields.priority'), description: t('auditFields.description'), enabled: t('auditFields.enabled'), isProtected: t('auditFields.isProtected'),

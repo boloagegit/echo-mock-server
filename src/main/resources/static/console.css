@@ -759,6 +759,13 @@
 .response-status-row .ui-choice-group,
 .response-mode-toolbar .ui-choice-group { --segment-h: var(--control-h) }
 .rule-request-line .method-group .method-btn { padding-inline: 9px }
+/* The switch and the hint share the label's line, so the fields below never move. */
+.rule-path-label { display: flex; align-items: center; justify-content: space-between; gap: var(--space-xs); margin-bottom: 0.25rem }
+.rule-path-label > .form-label { flex: none; margin-bottom: 0 }
+.rule-path-label > .rule-switch,
+.rule-path-hint { min-width: 0; font-size: var(--font-xs); line-height: 1.4; white-space: nowrap }
+.rule-path-label .ui-toggle { height: 24px; margin-block: -6px }
+.rule-path-hint { overflow: hidden; color: var(--text-subtle); text-overflow: ellipsis }
 .rule-protocol-fields .rule-path-input { font-family: var(--font-mono); font-size: var(--font-sm) }
 /* Narrower panes (a 1280px window, or 1366px at 125% scaling) tighten the method buttons so the
  * line stays on one row: JMS fills the same slot with one row, so stacking here would make the

@@ -4,6 +4,7 @@ import com.echo.core.match.InvalidMatchSpecException;
 import com.echo.dto.RuleDto;
 import com.echo.entity.BaseRule;
 import com.echo.entity.FaultType;
+import com.echo.entity.HttpRule;
 import com.echo.entity.HttpRuleAction;
 import com.echo.entity.JmsRuleAction;
 import com.echo.entity.Protocol;
@@ -12,6 +13,7 @@ import com.echo.entity.ResponseContentType;
 import com.echo.protocol.ProtocolDescriptor;
 import com.echo.protocol.ProtocolHandler;
 import com.echo.protocol.ProtocolHandlerRegistry;
+import com.echo.protocol.http.HttpPathPattern;
 import com.echo.util.CurrentOperator;
 import com.fasterxml.jackson.databind.JsonNode;
 import lombok.RequiredArgsConstructor;
@@ -393,6 +395,7 @@ public class RuleEditService {
         validateScenarioFeature(dto);
         normalizeForwardOriginalHost(dto);
         normalizeForwardOverrides(dto);
+        normalizePathTemplate(dto);
         String value = dto.getFaultType();
         if (value == null || value.isBlank()) {
             return;
@@ -429,6 +432,23 @@ public class RuleEditService {
             return;
         }
         dto.setForwardOverrides(HttpForwardOverrides.normalizeNode(dto.getForwardOverrides()));
+    }
+
+    /**
+     * {@code {name}} stands for any value unless the caller says otherwise. A caller that does not know the setting (older UI,
+     * scripts) and keeps the path also keeps the stored setting, so saving an old rule does not change what it matches.
+     */
+    private void normalizePathTemplate(RuleDto dto) {
+        if (dto.getProtocol() != Protocol.HTTP || !HttpPathPattern.hasVariables(dto.getMatchKey())) {
+            dto.setPathTemplate(null);
+            return;
+        }
+        if (dto.getPathTemplate() == null) {
+            BaseRule existing = dto.getId() == null ? null
+                    : protocolHandlerRegistry.findById(dto.getId()).orElse(null);
+            boolean samePath = existing instanceof HttpRule http && dto.getMatchKey().equals(http.getMatchKey());
+            dto.setPathTemplate(!samePath || Boolean.TRUE.equals(((HttpRule) existing).getPathTemplate()));
+        }
     }
 
     /**

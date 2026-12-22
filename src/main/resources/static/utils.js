@@ -21,6 +21,14 @@ const condTagsGrouped = r => { if (hasMatchSpec(r)) { const lines = matchSummary
 const parseTags = t => { try { return t ? JSON.parse(t) : {} } catch { return {} } };
 const parseHeaders = t => { try { return t ? JSON.parse(t) : {} } catch { return {} } };
 const fmtCond = s => s ? s.split(';').filter(x=>x).join('\n') : '';
+// {name} in an HTTP rule path stands for any value (pathTemplate); same names as HttpPathPattern on the server.
+const hasPathVariables = path => /\{[\p{L}\p{Nd}_.-]+\}/u.test(path || '');
+const fillPathVariables = (path, value) => (path || '').replace(/\{([\p{L}\p{Nd}_.-]+)\}/gu, (_, name) => value ?? name);
+/** The path a rule test requests: a sample path the rule matches. */
+const ruleTestPath = rule => {
+    if (rule.matchKey === '*') { return '/test'; }
+    return rule.pathTemplate === false ? rule.matchKey : fillPathVariables(rule.matchKey);
+};
 const forwardTargetLabel = rule => {
     const mode = rule?.forwardTargetMode || '';
     const protocol = String(rule?.protocol || '').toUpperCase();

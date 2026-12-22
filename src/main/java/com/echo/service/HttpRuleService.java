@@ -4,6 +4,7 @@ import com.echo.config.CacheConfig;
 import com.echo.core.engine.RuleSelector;
 import com.echo.entity.HttpRule;
 import com.echo.entity.Protocol;
+import com.echo.protocol.http.HttpPathPattern;
 import com.echo.protocol.http.HttpProtocolHandler;
 import com.echo.repository.HttpRuleRepository;
 import com.echo.util.CurrentOperator;
@@ -17,11 +18,14 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
@@ -130,13 +134,44 @@ public class HttpRuleService {
         return buildFreshHttpRuleSnapshot().candidates(host, method, path);
     }
 
-    /** Candidate order: exact paths before wildcards, descending priority, explicit host before unspecified host, then newest creation time. */
+    /**
+     * Candidate order: exact paths before wildcards, descending priority, {@code {name}} paths after the others (fewest variables first),
+     * explicit host before unspecified host, then newest creation time. {@link #arrangeForPath} completes it for one request path.
+     */
     static final Comparator<HttpRule> HTTP_RULE_ORDER = Comparator
             .comparing((HttpRule r) -> "*".equals(r.getMatchKey()) ? 1 : 0)
             .thenComparing(Comparator.<HttpRule, Integer>comparing(
                     r -> r.getPriority() != null ? r.getPriority() : Integer.MIN_VALUE).reversed())
+            .thenComparingInt(HttpPathPattern::variableCount)
             .thenComparing(r -> r.getTargetHost() == null || r.getTargetHost().isEmpty() ? 1 : 0)
             .thenComparing(HttpRule::getCreatedAt, Comparator.nullsLast(Comparator.reverseOrder()));
+
+    /**
+     * Move {@code {name}} rules ahead of the {@code /x/*} rules of the same priority, but never ahead of an exact rule.
+     * <p>
+     * One order for all paths cannot do this: exact and {@code /x/*} rules are ordered by host and creation time, so a {@code /x/*} rule
+     * can come before one exact rule and after another. Rules without {@code {name}} keep their relative order.
+     *
+     * @param ordered Rules matching the same request path, in {@link #HTTP_RULE_ORDER}
+     */
+    static <E> List<E> arrangeForPath(List<E> ordered, Function<E, HttpRule> ruleOf) {
+        List<E> arranged = new ArrayList<>(ordered.size());
+        for (E entry : ordered) {
+            HttpRule rule = ruleOf.apply(entry);
+            int position = arranged.size();
+            if (HttpPathPattern.variableCount(rule) > 0) {
+                while (position > 0 && yieldsTo(ruleOf.apply(arranged.get(position - 1)), rule)) {
+                    position--;
+                }
+            }
+            arranged.add(position, entry);
+        }
+        return arranged;
+    }
+
+    private static boolean yieldsTo(HttpRule previous, HttpRule template) {
+        return HttpPathPattern.isPrefix(previous) && Objects.equals(previous.getPriority(), template.getPriority());
+    }
 
     private List<HttpRule> prepareHttpRules(List<HttpRule> rules) {
         if (rules.isEmpty()) {
@@ -144,10 +179,10 @@ public class HttpRuleService {
         }
         Set<Long> validResponseIds = ruleService.getValidResponseIds(rules.stream()
                 .map(HttpRule::getResponseId).filter(id -> id != null).collect(Collectors.toSet()));
-        return rules.stream()
+        return arrangeForPath(rules.stream()
                 .filter(r -> r.getResponseId() == null || validResponseIds.contains(r.getResponseId()))
                 .sorted(HTTP_RULE_ORDER)
-                .toList();
+                .toList(), Function.identity());
     }
 
     private MatchResult<HttpRule> findMatchingHttpRuleInternal(List<HttpRule> rules, String body,

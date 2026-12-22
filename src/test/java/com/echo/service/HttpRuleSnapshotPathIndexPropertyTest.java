@@ -18,14 +18,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The candidates found in the path index of the rule snapshot are exactly the same as "taking out all the candidates of host + method and comparing the paths one by one", and the order is also the same.
+ * {@code {name}} rules come after exact rules and before {@code /x/*} rules of the same priority, and never change the order of the others.
  */
 class HttpRuleSnapshotPathIndexPropertyTest {
 
     private static final List<String> RULE_PATHS = Arrays.asList(
             "/orders", "/orders/1", "/orders/2", "/orders/*", "/orders/1/*", "/items", "/items/*", "*", "/", "/*",
-            "/orders/*/x", null);
+            "/orders/*/x", "/orders/{id}", "/orders/{id}/{part}", "/orders/{id}/*", null);
     private static final List<String> REQUEST_PATHS = Arrays.asList(
-            "/orders", "/orders/", "/orders/1", "/orders/2", "/orders/3", "/orders/1/a", "/orders/*", "/items",
+            "/orders", "/orders/", "/orders/1", "/orders/2", "/orders/3", "/orders/1/a", "/orders/*", "/orders/{id}", "/items",
             "/items/9", "/", "/other", "*", "", null);
     private static final List<String> METHODS = Arrays.asList("GET", "get", "POST", null);
     private static final List<String> HOSTS = Arrays.asList("a.test", "b.test", "", null);
@@ -38,11 +39,48 @@ class HttpRuleSnapshotPathIndexPropertyTest {
             for (String method : List.of("GET", "Get", "POST", "PUT")) {
                 for (String path : REQUEST_PATHS) {
                     List<HttpRule> expected = snapshot.candidates(host, method).stream()
-                            .filter(rule -> HttpPathPattern.matches(rule.getMatchKey(), path))
+                            .filter(rule -> HttpPathPattern.matches(rule, path))
                             .toList();
-                    assertThat(snapshot.candidates(host, method, path))
-                            .as("host=%s method=%s path=%s", host, method, path)
-                            .containsExactlyElementsOf(expected);
+                    List<HttpRule> actual = snapshot.candidates(host, method, path);
+                    if (expected.stream().noneMatch(HttpPathPattern::usesVariables)) {
+                        assertThat(actual).as("host=%s method=%s path=%s", host, method, path)
+                                .containsExactlyElementsOf(expected);
+                    } else {
+                        assertThat(actual).as("host=%s method=%s path=%s", host, method, path)
+                                .containsExactlyInAnyOrderElementsOf(expected);
+                        assertThat(withoutVariables(actual)).containsExactlyElementsOf(withoutVariables(expected));
+                        assertVariablesComeBetweenExactAndPrefix(actual);
+                    }
+                }
+            }
+        }
+    }
+
+    private static List<HttpRule> withoutVariables(List<HttpRule> rules) {
+        return rules.stream().filter(rule -> HttpPathPattern.variableCount(rule) == 0).toList();
+    }
+
+    private static void assertVariablesComeBetweenExactAndPrefix(List<HttpRule> actual) {
+        for (int i = 0; i < actual.size(); i++) {
+            for (int j = i + 1; j < actual.size(); j++) {
+                HttpRule earlier = actual.get(i);
+                HttpRule later = actual.get(j);
+                if ("*".equals(later.getMatchKey())) {
+                    continue;
+                }
+                assertThat(earlier.getPriority()).isGreaterThanOrEqualTo(later.getPriority());
+                if (!earlier.getPriority().equals(later.getPriority())) {
+                    continue;
+                }
+                int earlierVariables = HttpPathPattern.variableCount(earlier);
+                int laterVariables = HttpPathPattern.variableCount(later);
+                if (earlierVariables > 0) {
+                    assertThat(HttpPathPattern.isExact(later)).isFalse();
+                    assertThat(laterVariables == 0 || laterVariables >= earlierVariables).isTrue();
+                }
+                if (laterVariables > 0 && HttpPathPattern.isPrefix(earlier)) {
+                    // Only an exact rule in between, placed by host or creation time, keeps a prefix rule ahead
+                    assertThat(actual.subList(i + 1, j)).anyMatch(HttpPathPattern::isExact);
                 }
             }
         }
@@ -55,10 +93,11 @@ class HttpRuleSnapshotPathIndexPropertyTest {
                 Arbitraries.of(METHODS),
                 Arbitraries.of(RULE_PATHS),
                 Arbitraries.integers().between(0, 3),
-                Arbitraries.of(true, false)
-        ).as((host, method, path, priority, conditional) -> {
+                Arbitraries.of(true, false),
+                Arbitraries.of(true, true, false, null)
+        ).as((host, method, path, priority, conditional, pathTemplate) -> {
             HttpRule built = HttpRule.builder()
-                    .targetHost(host).method(method).matchKey(path)
+                    .targetHost(host).method(method).matchKey(path).pathTemplate(pathTemplate)
                     .priority(priority)
                     .bodyCondition(conditional ? "a=1" : null)
                     .build();

@@ -32,6 +32,12 @@ public class RuleDto {
     private Protocol protocol;
     private String targetHost;
     private String matchKey;
+    /**
+     * HTTP only: whether {@code {name}} in matchKey stands for any value. Present only when matchKey contains {@code {name}}.
+     * When omitted, an update that keeps the path keeps the stored setting; otherwise it is true.
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private Boolean pathTemplate;
     private String method;
     private String bodyCondition;
     private String queryCondition;

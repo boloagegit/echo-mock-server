@@ -10,10 +10,13 @@ import org.springframework.stereotype.Service;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Function;
 
 /**
  * Rule evaluation order and definitely unreachable rules for the rules page; see {@link RuleOrderAnalyzer}.
@@ -207,7 +210,7 @@ public class RuleOrderService {
         return source;
     }
 
-    /** HTTP coverage includes host, method, and path; {@code *} covers every path and {@code /x/*} covers paths starting with {@code /x/}. */
+    /** HTTP coverage includes host, method, and path, see {@link HttpPathPattern}. */
     static final class HttpRoute implements RuleOrderAnalyzer.Route<HttpRule> {
 
         @Override
@@ -216,10 +219,15 @@ public class RuleOrderService {
         }
 
         @Override
+        public List<HttpRule> arrange(List<HttpRule> ordered) {
+            return HttpRuleService.arrangeForPath(ordered, Function.identity());
+        }
+
+        @Override
         public boolean covers(HttpRule broader, HttpRule narrower) {
             return hostCovers(broader.getTargetHost(), narrower.getTargetHost())
                     && methodCovers(broader.getMethod(), narrower.getMethod())
-                    && pathCovers(broader.getMatchKey(), narrower.getMatchKey());
+                    && HttpPathPattern.covers(broader, narrower);
         }
 
         @Override
@@ -227,7 +235,7 @@ public class RuleOrderService {
             return hostsCompatible(other.getTargetHost(), rule.getTargetHost())
                     && (other.getMethod() == null || rule.getMethod() == null
                         || other.getMethod().equalsIgnoreCase(rule.getMethod()))
-                    && pathCovers(other.getMatchKey(), rule.getMatchKey());
+                    && HttpPathPattern.covers(other, rule);
         }
 
         @Override
@@ -244,27 +252,29 @@ public class RuleOrderService {
                             rule.getHeaderCondition());
         }
 
+        /** The path itself; rules with {@code {name}} are grouped by the path segments before the first one, followed by an opening brace. */
         @Override
         public String group(HttpRule rule) {
-            return String.valueOf(rule.getMatchKey());
+            String path = String.valueOf(rule.getMatchKey());
+            return HttpPathPattern.usesVariables(rule)
+                    ? path.substring(0, path.lastIndexOf('/', HttpPathPattern.firstVariable(path)) + 1) + "{" : path;
         }
 
-        /** The exact path, each ancestor's {@code /x/*} pattern, and {@code *}. */
+        /** The exact path, each ancestor's {@code /x/*} pattern and {@code {name}} group, and {@code *}. */
         @Override
         public List<String> coveringGroups(HttpRule rule) {
             String path = String.valueOf(rule.getMatchKey());
-            List<String> groups = new ArrayList<>();
+            Set<String> groups = new LinkedHashSet<>();
             groups.add(path);
             if (!"*".equals(path)) {
                 for (int i = path.indexOf('/'); i >= 0; i = path.indexOf('/', i + 1)) {
-                    String prefix = path.substring(0, i + 1) + "*";
-                    if (!prefix.equals(path)) {
-                        groups.add(prefix);
-                    }
+                    String ancestor = path.substring(0, i + 1);
+                    groups.add(ancestor + "*");
+                    groups.add(ancestor + "{");
                 }
                 groups.add("*");
             }
-            return groups;
+            return List.copyOf(groups);
         }
 
         static boolean hostCovers(String broader, String narrower) {
@@ -277,10 +287,6 @@ public class RuleOrderService {
 
         static boolean methodCovers(String broader, String narrower) {
             return broader == null || (narrower != null && broader.equalsIgnoreCase(narrower));
-        }
-
-        static boolean pathCovers(String broader, String narrower) {
-            return HttpPathPattern.covers(broader, narrower);
         }
     }
 
