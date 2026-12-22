@@ -21,7 +21,6 @@ import io.undertow.util.Headers;
 import io.undertow.util.HttpString;
 import io.undertow.util.AttachmentKey;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.http.MediaType;
 import org.xnio.IoUtils;
 
 import java.nio.charset.Charset;
@@ -45,7 +44,6 @@ import org.springframework.util.function.SingletonSupplier;
  * CPU/database work and encoding run on bounded workers. Servlet-specific requests retain MVC.
  */
 final class NativeMockHttpHandler implements HttpHandler {
-    private static final Set<String> METHODS = Set.of("GET", "POST", "PUT", "PATCH", "DELETE");
     private final HttpHandler next;
     private record Services(HttpMockPipeline pipeline, TransactionDiagnostics diagnostics,
                             ObservationRegistry observations, Counter requests) {}
@@ -90,21 +88,10 @@ final class NativeMockHttpHandler implements HttpHandler {
             next.handleRequest(exchange);
             return;
         }
-        Charset charset = StandardCharsets.UTF_8;
-        String contentType = exchange.getRequestHeaders().getFirst(Headers.CONTENT_TYPE);
-        if (contentType != null && !isCommonUtf8ContentType(contentType)) {
-            try {
-                MediaType type = MediaType.parseMediaType(contentType);
-                if (type.getType().equalsIgnoreCase("multipart")
-                        || MediaType.APPLICATION_FORM_URLENCODED.isCompatibleWith(type)) {
-                    next.handleRequest(exchange);
-                    return;
-                }
-                if (type.getCharset() != null) charset = type.getCharset();
-            } catch (IllegalArgumentException invalid) {
-                next.handleRequest(exchange);
-                return;
-            }
+        Charset charset = MockFastPathRules.bodyCharset(exchange.getRequestHeaders().getFirst(Headers.CONTENT_TYPE));
+        if (charset == null) {
+            next.handleRequest(exchange);
+            return;
         }
         Services current = services.obtain();
         NativeHttpObservation observation = NativeHttpObservation.start(exchange, current.observations());
@@ -181,58 +168,22 @@ final class NativeMockHttpHandler implements HttpHandler {
         if (!io.undertow.util.Protocols.HTTP_1_1.equals(exchange.getProtocol())
                 || exchange.getRequestHeaders().contains(Headers.UPGRADE)
                 || exchange.getRequestHeaders().contains(Headers.EXPECT)
-                || !path.startsWith("/mock/") || !METHODS.contains(exchange.getRequestMethod().toString())
-                || path.indexOf('%') >= 0 || path.indexOf(';') >= 0 || path.indexOf('\\') >= 0
-                || path.contains("//") || path.contains("/./") || path.contains("/../")
-                || path.endsWith("/.") || path.endsWith("/..")) return false;
+                || !MockFastPathRules.isPlainMockPath(path)
+                || !MockFastPathRules.supportsMethod(exchange.getRequestMethod().toString())) return false;
         // Preserve servlet firewall/forwarded-header/SSE negotiation on ambiguous or special requests.
         for (var header : exchange.getRequestHeaders()) {
-            String name = header.getHeaderName().toString();
-            if (name.equalsIgnoreCase("Forwarded") || name.regionMatches(true, 0, "X-Forwarded-", 0, 12)) return false;
+            if (MockFastPathRules.isForwardedHeader(header.getHeaderName().toString())) return false;
             for (String value : header) {
-                for (int i = 0; i < value.length(); i++) {
-                    char c = value.charAt(i);
-                    if (c < 32 || c > 126) return false;
-                }
+                if (!MockFastPathRules.isPrintableAscii(value)) return false;
             }
         }
         var accept = exchange.getRequestHeaders().get(Headers.ACCEPT);
         if (accept != null) {
             for (String value : accept) {
-                if (containsIgnoreCase(value, "event-stream")) {
-                    try {
-                        for (MediaType type : MediaType.parseMediaTypes(value)) {
-                            if (type.getType().equalsIgnoreCase("text") && type.getSubtype().equalsIgnoreCase("event-stream")
-                                    && type.getQualityValue() > 0) return false;
-                        }
-                    } catch (IllegalArgumentException invalid) { return false; }
-                }
+                if (MockFastPathRules.needsSseNegotiation(value)) return false;
             }
         }
         return true;
-    }
-
-    private static boolean isCommonUtf8ContentType(String ct) {
-        return "application/json".equalsIgnoreCase(ct)
-                || "application/json; charset=utf-8".equalsIgnoreCase(ct)
-                || "application/json;charset=utf-8".equalsIgnoreCase(ct)
-                || "application/xml".equalsIgnoreCase(ct)
-                || "application/xml; charset=utf-8".equalsIgnoreCase(ct)
-                || "application/xml;charset=utf-8".equalsIgnoreCase(ct)
-                || "text/plain".equalsIgnoreCase(ct)
-                || "text/plain; charset=utf-8".equalsIgnoreCase(ct)
-                || "text/plain;charset=utf-8".equalsIgnoreCase(ct);
-    }
-
-    private static boolean containsIgnoreCase(String haystack, String needle) {
-        int len = needle.length();
-        int max = haystack.length() - len;
-        for (int i = 0; i <= max; i++) {
-            if (haystack.regionMatches(true, i, needle, 0, len)) {
-                return true;
-            }
-        }
-        return false;
     }
 
     private void dispatch(HttpServerExchange exchange, Runnable work, NativeHttpDeadline deadline) {
@@ -407,21 +358,10 @@ final class NativeMockHttpHandler implements HttpHandler {
 
     private record EncodedResponse(ByteBuffer first, ResponseChunks stream, int length, String contentType) {}
 
-    private static String responseContentType(String value) {
-        int first = 0;
-        while (first < value.length() && value.charAt(first) <= ' ') first++;
-        return responseContentType(first == value.length() ? 0 : value.charAt(first));
-    }
-
-    private static String responseContentType(char character) {
-        return character == '{' || character == '[' ? "application/json" :
-                character == '<' ? "application/xml;charset=UTF-8" : "text/plain;charset=UTF-8";
-    }
-
     private static EncodedResponse encode(MockResponse response) {
         String value = response.getBody() == null ? "" : response.getBody();
         byte[] bytes = value.getBytes(StandardCharsets.UTF_8);
-        return new EncodedResponse(ByteBuffer.wrap(bytes), null, bytes.length, responseContentType(value));
+        return new EncodedResponse(ByteBuffer.wrap(bytes), null, bytes.length, MockFastPathRules.responseContentType(value));
     }
 
     private void write(HttpServerExchange exchange, MockResponse response, EncodedResponse encoded) {
@@ -490,7 +430,7 @@ final class NativeMockHttpHandler implements HttpHandler {
             ForwardChunks chunks = new ForwardChunks(body);
             chunks.prepareBatch();
             return new EncodedResponse(null, chunks, body.byteLength(),
-                    responseContentType(body.firstSignificantCharacter()));
+                    MockFastPathRules.responseContentType(body.firstSignificantCharacter()));
         }
         if (response.getCachedBody() != null) {
             ByteBuffer cachedUtf8 = response.getCachedBody().utf8ReadOnlyBuffer();
@@ -522,7 +462,7 @@ final class NativeMockHttpHandler implements HttpHandler {
         }
         body.prepareBatch();
         // No UTF-8 expansion: every consumed UTF-16 unit produced exactly one byte.
-        return new EncodedResponse(null, new TextChunks(body), value.length(), responseContentType(value));
+        return new EncodedResponse(null, new TextChunks(body), value.length(), MockFastPathRules.responseContentType(value));
     }
 
     private EncodedResponse encodeSinglePass(HttpServerExchange exchange, MockResponse response,

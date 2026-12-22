@@ -11,9 +11,11 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.web.embedded.undertow.UndertowServletWebServerFactory;
 import org.springframework.boot.web.server.WebServerFactoryCustomizer;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.Ordered;
 import org.springframework.core.env.Environment;
 
 import java.util.Set;
@@ -55,6 +57,30 @@ public final class HttpTransportConfiguration {
             scheduler.setRemoveOnCancelPolicy(true);
             scheduler.setExecuteExistingDelayedTasksAfterShutdownPolicy(false);
             return scheduler;
+        }
+
+        @Bean
+        @ConditionalOnProperty(name = "echo.http.server", havingValue = "tomcat")
+        FilterRegistrationBean<TomcatMockFastPath> tomcatMockFastPath(
+                ObjectProvider<HttpMockPipeline> pipeline,
+                ObjectProvider<TransactionDiagnostics> diagnostics,
+                ObjectProvider<MeterRegistry> metrics,
+                ObjectProvider<ObservationRegistry> observations,
+                ApplicationContext applicationContext,
+                ObjectProvider<ServletContext> servletContexts,
+                Environment environment,
+                NativeHttpResources resources,
+                @Qualifier("nativeHttpScheduler") ScheduledThreadPoolExecutor nativeHttpScheduler,
+                @Value("${echo.http.request-timeout-ms:40000}") long timeoutMs,
+                @Value("${echo.http.native.segmented-forwarding-enabled:true}") boolean segmentedForwarding) {
+            if (timeoutMs < 1) throw new IllegalArgumentException("HTTP request timeout must be positive");
+            var registration = new FilterRegistrationBean<>(new TomcatMockFastPath(pipeline, diagnostics, metrics, observations,
+                    () -> new NativeHttpCompatibility(applicationContext, servletContexts.getObject(), environment),
+                    nativeHttpScheduler, resources, timeoutMs, segmentedForwarding));
+            registration.addUrlPatterns("/mock/*");
+            // Right after Spring's observation filter, which also covers these requests.
+            registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 2);
+            return registration;
         }
 
         @Bean

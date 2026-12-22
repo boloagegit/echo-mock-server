@@ -87,7 +87,8 @@ class NativeHttpDeadlinesIntegrationTest extends BaseIntegrationTest {
 
     @Test
     void queuedWorkTimesOutAndIsRemovedWhileTheWorkerIsStillBusy() throws Exception {
-        createHttpRule("/available", "GET", "ok");
+        // Tomcat needs a worker only for delayed and forwarded replies.
+        createHttpRule("/available", "GET", "ok", null, 200, null, null, null, null, 20L, null, null);
         var started = new CountDownLatch(1);
         var release = new CountDownLatch(1);
         resources.workers.execute(() -> {

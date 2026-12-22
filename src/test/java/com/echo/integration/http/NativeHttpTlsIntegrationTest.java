@@ -109,7 +109,7 @@ class NativeHttpTlsIntegrationTest {
 
     @Test
     void http2RetainsServletStreamHandlingOnTheSameTlsServer() throws Exception {
-        assertThat(((org.springframework.boot.web.embedded.undertow.UndertowServletWebServerFactory) serverFactory)
+        assertThat(((org.springframework.boot.web.server.AbstractConfigurableWebServerFactory) serverFactory)
                 .getHttp2().isEnabled()).isTrue();
         // Undertow's ALPN compatibility check requires the TLS 1.2 HTTP/2 cipher in
         // ClientHello even when TLS 1.3 is ultimately negotiated.

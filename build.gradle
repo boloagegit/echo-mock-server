@@ -47,6 +47,7 @@ ext['commons-lang3.version'] = '3.20.0'
 ext['netty.version'] = '4.1.139.Final'
 // Align security patches within each existing dependency family.
 ext['undertow.version'] = '2.3.25.Final'
+ext['tomcat.version'] = '10.1.63'
 ext['jackson-bom.version'] = '2.21.7'
 ext['httpclient5.version'] = '5.6.3'
 ext['httpcore5.version'] = '5.4.3'
@@ -95,10 +96,12 @@ dependencies {
             because 'Avoid the older deserialization allocation path in transitive Guava dependencies'
         }
     }
-    // Spring Boot Web with Undertow (exclude Tomcat)
+    // Spring Boot Web with Undertow by default
     implementation 'org.springframework.boot:spring-boot-starter-web'
     implementation 'org.springframework.boot:spring-boot-starter-undertow'
-    // Reactive outbound HTTP only; the application server remains Spring MVC + Undertow.
+    // Opt-in alternative server (echo.http.server=tomcat); HttpServerConfiguration keeps Undertow the default.
+    implementation 'org.apache.tomcat.embed:tomcat-embed-core'
+    // Reactive outbound HTTP only; the application server remains Spring MVC.
     implementation 'io.projectreactor.netty:reactor-netty-http'
     // Keep Reactor's asynchronous DNS resolver accurate on both Apple Silicon and Intel Macs.
     runtimeOnly 'io.netty:netty-resolver-dns-native-macos::osx-aarch_64'
@@ -200,6 +203,11 @@ tasks.named('test') {
     // Use half the cores: Spring context startup is CPU-intensive, and using every core causes contention. -PtestForks=1 selects a single JVM.
     maxParallelForks = providers.gradleProperty('testForks').map { it as int }
             .getOrElse(Math.max(1, Runtime.runtime.availableProcessors().intdiv(2)))
+    // -PhttpServer=tomcat runs the same tests on the alternative server.
+    def httpServer = providers.gradleProperty('httpServer')
+    if (httpServer.present) {
+        systemProperty 'echo.http.server', httpServer.get()
+    }
 }
 
 // Opt-in SQLite main-DB writer comparison; never part of unit-test gates.

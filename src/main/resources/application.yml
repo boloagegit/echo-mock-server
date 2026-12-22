@@ -10,6 +10,16 @@ server:
       # I/O threads stay CPU-derived unless SERVER_UNDERTOW_THREADS_IO is set.
       # A single I/O thread helps some workloads but is not universally faster; see docs/http-io-tuning.md.
       worker: 32        # Undertow worker threads, which can be overridden by the environment variable SERVER_UNDERTOW_THREADS_WORKER
+  # Used only with echo.http.server=tomcat. Aligned with what clients may already rely on with Undertow.
+  tomcat:
+    max-http-form-post-size: ${server.undertow.max-http-post-size}
+    # A client that stops sending or reading is disconnected after this time without progress.
+    connection-timeout: ${echo.http.request-timeout-ms:40000}
+    keep-alive-timeout: 60s
+    max-keep-alive-requests: -1
+    max-http-response-header-size: 64KB
+    max-part-count: 1000
+    max-part-header-size: 8KB
   servlet:
     session:
       timeout: 180d  # Session expires in 180 days (about half a year)
@@ -212,6 +222,8 @@ echo:
     disk-scan-period-ms: ${ECHO_JMS_DISK_SCAN_PERIOD_MS:1000}
   http:
     alias: HTTP     # HTTP protocol display name
+    # Embedded HTTP server: undertow (default) or tomcat. Restart after changing it. See docs/native-http.md.
+    server: ${ECHO_HTTP_SERVER:undertow}
     # native: HTTP/1.1 acceleration path with capacity upper limit; special requests still go through Servlet. See docs/native-http.md for details.
     # Enabled by default; set ECHO_HTTP_TRANSPORT=servlet and restart to switch back to the original entrance.
     transport: ${ECHO_HTTP_TRANSPORT:native}

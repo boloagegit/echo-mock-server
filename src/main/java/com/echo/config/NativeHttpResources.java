@@ -73,6 +73,11 @@ public final class NativeHttpResources implements AutoCloseable {
         }
     }
 
+    /** Time limit of one request; how it is enforced on the wire depends on the HTTP server. */
+    interface Deadline {
+        boolean expired();
+    }
+
     /** Only adapter-owned queue entries have lifecycle cleanup on rejection or shutdown. */
     interface QueuedWork extends Runnable {
         void discard();
@@ -80,7 +85,7 @@ public final class NativeHttpResources implements AutoCloseable {
 
     final class Lease implements AutoCloseable, RequestWorkContext, ResponseBodyMemory {
         private volatile boolean closed;
-        private volatile NativeHttpDeadline deadline;
+        private volatile Deadline deadline;
         private final AtomicInteger runningWork = new AtomicInteger();
         private boolean released;
         private boolean drainingCounted;
@@ -92,7 +97,7 @@ public final class NativeHttpResources implements AutoCloseable {
 
         boolean closed() { return closed; }
 
-        void deadline(NativeHttpDeadline value) { deadline = value; }
+        void deadline(Deadline value) { deadline = value; }
 
         @Override
         public void checkActive() {
@@ -102,7 +107,7 @@ public final class NativeHttpResources implements AutoCloseable {
         }
 
         boolean available() {
-            NativeHttpDeadline current = deadline;
+            Deadline current = deadline;
             return !closed && (current == null || !current.expired());
         }
 

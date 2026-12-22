@@ -29,6 +29,10 @@ final class NativeHttpCompatibility {
             "org.springframework.web.filter.ForwardedHeaderFilter",
             "org.springframework.boot.web.servlet.support.ErrorPageFilter",
             "io.undertow.websockets.jsr.JsrWebSocketFilter",
+            // Echo's own Tomcat filters: the fast path itself, a size check it applies too, and SSE only.
+            TomcatMockFastPath.class.getName(),
+            RequestBodyLimitFilter.class.getName(),
+            HttpServerConfiguration.SseEndFilter.class.getName(),
             // This built-in filter also checks the resolved management route internally.
             AdminLogQueryAdmissionConfiguration.AdmissionFilter.class.getName(),
             // Registered for /api/admin/* only; it explains oversized rule imports.
