@@ -52,11 +52,17 @@ Paths, queue names, and ids use the monospace face wherever they appear, includi
 ### Alignment
 
 - A dialog title, its fields, and its footer actions share one left and one right edge.
+- Content keeps the same distance from the left and the right side of its container: 24px in pages and dialogs, 20px in drawers, 12px in list cards.
+- A lane reserved for a scrollbar counts as part of the end padding, never on top of it. Subtract `--scrollbar-gutter` (thin bars in lists and the rule editor, measured by `ui-boot.js`) or `--scrollbar-size` (default bars).
+- A borderless icon button at the end of a row is aligned by its glyph, not by its invisible frame.
+- Everything on one row (titles, hints, keycaps, controls) shares one center line, within 1px.
 - A menu lines up with the right edge of the button that opened it and never touches the screen edge.
 - Text of different sizes on one line shares a baseline, not a center line.
 - Two surfaces that meet draw one divider, not two.
 - Clickable targets are at least 24px in both directions.
 - Moving between pages does not move the navigation.
+
+Check a changed screen by measuring it, not by eye: outline every component, draw the shared left and right edges and the center axis over a screenshot, and compare the distances on both sides. Take the screenshot with real scrollbars, because headless browsers hide them.
 
 ### Motion
 

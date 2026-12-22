@@ -21,4 +21,19 @@
             root.setAttribute('data-density', density);
         }
     } catch (e) { /* storage unavailable: CSS defaults apply */ }
+
+    // Width of the lane a thin scrollbar reserves: it differs between Windows, macOS and Linux and
+    // changes with the zoom level, and lists subtract it so both sides keep the same padding.
+    var measuredRatio;
+    function measureScrollbarGutter() {
+        if (window.devicePixelRatio === measuredRatio) { return; }
+        measuredRatio = window.devicePixelRatio;
+        var probe = document.createElement('div');
+        probe.style.cssText = 'position:absolute;visibility:hidden;width:60px;height:60px;overflow-y:scroll;scrollbar-width:thin';
+        root.appendChild(probe);
+        root.style.setProperty('--scrollbar-gutter', (probe.offsetWidth - probe.clientWidth) + 'px');
+        probe.remove();
+    }
+    measureScrollbarGutter();
+    window.addEventListener('resize', measureScrollbarGutter);
 })();

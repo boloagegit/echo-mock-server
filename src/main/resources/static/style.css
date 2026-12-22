@@ -11,6 +11,10 @@
 :root {
     --sidebar-width: 232px;
     --sidebar-collapsed: 60px;
+    /* Scrollbars: --scrollbar-size is the default bar. --scrollbar-gutter is the lane a thin bar
+     * reserves (lists, rule editor); ui-boot.js replaces it with this browser's real width. */
+    --scrollbar-size: 6px;
+    --scrollbar-gutter: 10px;
     /* Spacing and shape tokens */
     --space-2xs: 0.125rem;
     --space-xs: 0.25rem;
@@ -840,14 +844,14 @@ kbd {
 .ui-tabs.help-tabs {
     display: flex;
     gap: var(--space-lg);
-    padding: 0 var(--space-md);
+    padding: 0;
     border-bottom: 1px solid var(--border);
     flex-shrink: 0;
 }
 .help-tabs button {
     position: relative;
     min-height: var(--control-h);
-    padding: 0 2px;
+    padding: 0;
     border: none;
     border-radius: 0;
     background: none;
@@ -874,7 +878,7 @@ kbd {
     flex: 1;
     min-width: 0;
 }
-.help-content > [role="tabpanel"] { width: 100%; max-width: 980px; margin-inline: auto }
+.help-content > [role="tabpanel"] { width: 100% }
 .help-content .help-section {
     scroll-snap-align: start;
     scroll-margin-top: 0.5rem;
@@ -2324,7 +2328,7 @@ input[type="checkbox"] {
     }
 
 /* Scrollbar */
-::-webkit-scrollbar { width: 6px; height: 6px }
+::-webkit-scrollbar { width: var(--scrollbar-size); height: var(--scrollbar-size) }
 ::-webkit-scrollbar-track { background: var(--bg) }
 ::-webkit-scrollbar-thumb { background: var(--border); border-radius: var(--radius-full) }
 ::-webkit-scrollbar-thumb:hover { background: var(--muted) }
@@ -2678,11 +2682,11 @@ input[type="checkbox"] {
 .settings-context { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--space-xs) var(--space-md); margin-inline-start: var(--space-sm); font-size: var(--font-xs); color: var(--text-subtle) }
 .settings-context > span + span::before { content: "·"; margin-inline-end: var(--space-md); color: var(--border2) }
 .ui-tabs.settings-tabs { overflow-x: auto; flex-wrap: nowrap; gap: var(--space-lg); margin-bottom: var(--space-md); border-bottom: 1px solid var(--border) }
-.settings-tabs .ui-tabs__tab { position: relative; min-height: var(--control-h); padding: 0 2px; border: 0; border-radius: 0; background: transparent; white-space: nowrap; flex: 0 0 auto }
+.settings-tabs .ui-tabs__tab { position: relative; min-height: var(--control-h); padding: 0; border: 0; border-radius: 0; background: transparent; white-space: nowrap; flex: 0 0 auto }
 .settings-tabs .ui-tabs__tab:hover:not(:disabled) { background: transparent; color: var(--text) }
 .settings-tabs .ui-tabs__tab.active,
 .settings-tabs .ui-tabs__tab.active:hover:not(:disabled) { color: var(--text); background: transparent }
-.settings-tabs .ui-tabs__tab.active::after { content: ''; position: absolute; inset: auto 0 -1px; height: 2px; border-radius: var(--radius-mark) var(--radius-mark) 0 0; background: var(--primary) }
+.settings-tabs .ui-tabs__tab.active::after { content: ''; position: absolute; inset: auto 0 0; height: 2px; border-radius: var(--radius-mark) var(--radius-mark) 0 0; background: var(--primary) }
 .settings-tab-panel:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: var(--radius-control) }
 .settings-workspace .settings-table { width: 100%; min-width: 0; table-layout: fixed; border-collapse: collapse; font-size: var(--font-sm) }
 .settings-table th,
@@ -2850,7 +2854,7 @@ input[type="checkbox"] {
     width: 32px;
     height: 32px;
     border: 0;
-    border-radius: 50%;
+    border-radius: var(--radius-control);
     background: transparent;
     color: var(--muted);
     font-size: var(--font-lg);
@@ -4011,7 +4015,7 @@ a:focus-visible,
 .ui-tabs__tab.active { color: var(--primary); background: var(--card); font-weight: var(--font-weight-semibold) }
 .ui-tabs__tab:focus-visible { outline: 0; box-shadow: var(--focus-ring) }
 .ui-tabs__tab:disabled { opacity: 0.45; cursor: not-allowed }
-.ui-tabs__count { min-width: 18px; font-variant-numeric: tabular-nums; text-align: center }
+.ui-tabs__count { font-variant-numeric: tabular-nums }
 
 /* Required button choices share radio semantics, focus, and selection styling. */
 .ui-choice-group { display: inline-grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--space-2xs) }

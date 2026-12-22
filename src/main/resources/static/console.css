@@ -289,7 +289,7 @@
 .ui-detail-section { padding-top: 6px }
 .ui-detail-section.is-collapsed { padding-bottom: 6px }
 /* top: -4px covers the drawer body's top padding, so nothing peeks above a pinned heading. */
-.ui-detail-section__head { --detail-section-head-h: 38px; position: sticky; top: -4px; z-index: 2; min-height: var(--detail-section-head-h); box-sizing: border-box; margin: 0 -20px; padding: 10px 20px 6px; background: var(--card) }
+.ui-detail-section__head { --detail-section-head-h: 38px; position: sticky; top: -4px; z-index: 2; min-height: var(--detail-section-head-h); box-sizing: border-box; margin: 0 calc(var(--scrollbar-size) - 20px) 0 -20px; padding: 10px calc(20px - var(--scrollbar-size)) 6px 20px; background: var(--card) }
 .ui-detail-section__toggle { min-height: 24px; display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; cursor: pointer }
 .ui-detail-section__toggle:hover { color: var(--text) }
 .ui-detail-section__toggle:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: var(--radius-tag) }
@@ -552,7 +552,7 @@
 
 /* The inspector needs room for request/response bodies, so this drawer is wider and stacks its panes. */
 .ui-detail-drawer.log-detail-drawer { --drawer-w: 760px; --drawer-wide-w: 1120px }
-.log-detail-drawer .log-inspector { display: flex; flex-direction: column; gap: var(--space-md); padding-top: var(--space-md); border: 0; background: transparent }
+.log-detail-drawer .log-inspector { display: flex; flex-direction: column; gap: var(--space-md); padding: var(--space-md) 0 0; border: 0; background: transparent }
 .log-detail-drawer .log-inspector-body-grid { grid-template-columns: minmax(0, 1fr) }
 .log-detail-drawer .log-overview-surface { grid-template-columns: minmax(0, 1fr) }
 .log-detail-drawer .ui-detail-drawer__title { font-family: var(--font-mono); font-size: var(--font-base) }
@@ -684,7 +684,7 @@
 .modal-footer-hint { display: inline-flex; align-items: center; gap: 4px; margin-inline-end: auto; color: var(--text-subtle); font-size: var(--font-xs) }
 .modal-footer-hint kbd {
     min-width: 20px;
-    padding: 1px 5px;
+    padding: 2px 5px 0;
     border: 1px solid var(--border);
     border-bottom-width: 2px;
     border-radius: var(--radius-tag);
@@ -721,7 +721,7 @@
 .rule-modal-context__pending { color: var(--text-subtle) }
 .rule-modal-actions .rule-state-controls { flex-wrap: nowrap; gap: 14px }
 .rule-editor .rule-pane-heading { align-items: center; justify-content: space-between; gap: var(--space-md); min-height: 40px; margin-bottom: 4px; padding-bottom: 8px; border-bottom: 1px solid var(--separator) }
-.rule-editor .rule-pane-title-row { align-items: baseline; gap: 8px }
+.rule-editor .rule-pane-title-row { min-height: 0; align-items: baseline; gap: 8px }
 .rule-pane-hint { color: var(--text-subtle); font-size: var(--font-xs) }
 .rule-pane-heading > .rule-protocol-options,
 .rule-pane-heading > .result-primary-row { flex: none }
@@ -953,7 +953,7 @@
 
 /* The sidebar brand row shares the page header's centre line (main padding 16px + 48px header),
  * and the mark, section labels, nav icons, service rows and avatar share one left edge (22px). */
-.sidebar-header { min-height: 64px; padding: 16px 12px 0 22px; align-items: center }
+.sidebar-header { min-height: 64px; padding: 16px 13px 0 22px; align-items: center }
 .service-status { padding-inline: 9px }
 .user-trigger { padding-inline: 9px }
 .boot-shell__sidebar { padding: 24px 12px 0 22px }
@@ -997,12 +997,21 @@
 .settings-table thead th { color: var(--text-subtle); font-weight: var(--font-weight-medium) }
 .resource-overview-table td.settings-table-actions > .ui-button { margin-block: -6px; margin-inline-end: -8px }
 
-/* Rule editor: both panes keep the same space on each side of the divider. The left pane's
- * thin scrollbar gutter (about 10px) sits next to the divider, so its end padding is that much
- * smaller. Below 1081px the panes stack and have no side padding. */
+/* Symmetry around reserved scrollbar lanes: a lane sits inside the end padding instead of adding
+ * to it, so content keeps the same distance from both sides whether or not the bar is showing. */
+.card-table-body .data-table tr > :last-child:not([colspan]) { padding-inline-end: max(0px, calc(var(--space-md) - var(--scrollbar-gutter))) }
+.ui-detail-drawer__body { scrollbar-gutter: stable; padding-inline-end: calc(20px - var(--scrollbar-size)) }
+.help-layout { margin-inline-end: calc(-1 * var(--editor-pane-inline)) }
+.help-content { scrollbar-gutter: stable; padding-inline-end: calc(var(--editor-pane-inline) - var(--scrollbar-size)) }
+/* Rule editor: both panes keep the same space on each side of the divider, and the right pane ends
+ * on the header and footer edge. Below 1081px the panes stack and have no side padding. */
 @media (min-width: 1081px) {
-    .rule-left { padding-inline-end: max(0px, calc(var(--editor-pane-inline) - 10px)) }
+    .rule-left { padding-inline-end: max(0px, calc(var(--editor-pane-inline) - var(--scrollbar-gutter))) }
+    .rule-right { margin-inline-end: calc(-1 * var(--scrollbar-gutter)) }
 }
+/* A borderless close button is aligned by its glyph, not by its invisible 32px frame. */
+.modal-header .close-btn:last-child,
+.modal-header .modal-close { margin-inline-end: -8px }
 
 /* Pane headings stay one line on desktop: when the pane is narrow the hint shortens with an
  * ellipsis (the title and switch never move). On phones the switch moves below instead of
@@ -1052,6 +1061,7 @@
     .data-table td { padding-inline: 8px }
     .data-table th:first-child,
     .data-table td:first-child { padding-inline-start: 12px }
+    .card-table-body .data-table tr > :last-child:not([colspan]) { padding-inline-end: max(0px, calc(8px - var(--scrollbar-gutter))) }
     .rule-table th.col-actions,
     .rule-table td.col-actions,
     .response-table th.col-actions,

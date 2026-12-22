@@ -15,6 +15,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 ### Fixed
 - The ⋯ menu in list rows shows every action again. Items were laid out side by side and clipped, which hid history, export, view response, reset password, resolve, and copy actions behind the menu edge.
 - JSON and XML colors in the code viewer are readable in the dark theme; the bundled editor palette no longer overrides the console colors.
+- Content sits at the same distance from both sides of lists, dialogs, drawers, the rule editor, and the quick start guide; the space reserved for a scrollbar no longer makes the right side wider. Rule editor pane titles, keyboard hints, and close buttons line up with the controls next to them.
+- Settings no longer shows a one-pixel scrollbar beside its tabs.
 - On phone-width screens the issue title and the DELETE method are no longer cut off.
 - Opening the SDK Center no longer shifts the sidebar by 10 pixels.
 - Bulk imports of about 2000 rules work in one step: Excel/OpenAPI uploads now accept up to 10 MB (`ECHO_IMPORT_MAX_FILE_SIZE`, previously 1 MB) and JSON rule and response imports up to 32 MB (`ECHO_IMPORT_MAX_JSON_SIZE`, previously 10 MB). Oversized imports return HTTP 413 `IMPORT_TOO_LARGE` with the limit, and the console names the limit instead of reporting a sign-in failure. Other admin request limits are unchanged.
