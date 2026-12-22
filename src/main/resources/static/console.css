@@ -1000,6 +1000,7 @@
 /* Symmetry around reserved scrollbar lanes: a lane sits inside the end padding instead of adding
  * to it, so content keeps the same distance from both sides whether or not the bar is showing. */
 .card-table-body .data-table tr > :last-child:not([colspan]) { padding-inline-end: max(0px, calc(var(--space-md) - var(--scrollbar-gutter))) }
+.page-scroll { scrollbar-gutter: stable; margin-inline-end: calc(-1 * var(--scrollbar-size)) }
 .ui-detail-drawer__body { scrollbar-gutter: stable; padding-inline-end: calc(20px - var(--scrollbar-size)) }
 .help-layout { margin-inline-end: calc(-1 * var(--editor-pane-inline)) }
 .help-content { scrollbar-gutter: stable; padding-inline-end: calc(var(--editor-pane-inline) - var(--scrollbar-size)) }

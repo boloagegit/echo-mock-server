@@ -91,6 +91,7 @@ class AlignmentPassResourceTest {
                 .contains("root.style.setProperty('--scrollbar-gutter', (probe.offsetWidth - probe.clientWidth) + 'px');");
         assertThat(text("console.css"))
                 .contains(".card-table-body .data-table tr > :last-child:not([colspan]) { padding-inline-end: max(0px, calc(var(--space-md) - var(--scrollbar-gutter))) }")
+                .contains(".page-scroll { scrollbar-gutter: stable; margin-inline-end: calc(-1 * var(--scrollbar-size)) }")
                 .contains(".ui-detail-drawer__body { scrollbar-gutter: stable; padding-inline-end: calc(20px - var(--scrollbar-size)) }")
                 .contains(".modal-header .close-btn:last-child,\n.modal-header .modal-close { margin-inline-end: -8px }");
     }
