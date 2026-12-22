@@ -20,6 +20,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 - The ⋯ menu in list rows shows every action again. Items were laid out side by side and clipped, which hid history, export, view response, reset password, resolve, and copy actions behind the menu edge.
+- Rules without advanced conditions can be saved from the **Declarative** tab of the rule editor again, and edits made there carry back to the form. The editor rejected them with "apiVersion only accepts: echo.mock/v2" although the server accepts both versions.
 - JSON and XML colors in the code viewer are readable in the dark theme; the bundled editor palette no longer overrides the console colors.
 - Content sits at the same distance from both sides of lists, dialogs, drawers, the rule editor, and the quick start guide; the space reserved for a scrollbar no longer makes the right side wider. Rule editor pane titles, keyboard hints, and close buttons line up with the controls next to them.
 - Settings no longer shows a one-pixel scrollbar beside its tabs.
