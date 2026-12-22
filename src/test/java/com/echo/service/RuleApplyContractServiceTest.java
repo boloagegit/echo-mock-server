@@ -39,7 +39,7 @@ class RuleApplyContractServiceTest {
     void schemaDocumentsEverySupportedLeafFieldExactlyOnce() {
         Set<String> expected = Set.of(
                 "apiVersion", "kind", "metadata.id", "metadata.resourceVersion",
-                "spec.protocol", "spec.targetHost", "spec.matchKey", "spec.method",
+                "spec.protocol", "spec.targetHost", "spec.matchKey", "spec.pathTemplate", "spec.method",
                 "spec.bodyCondition", "spec.queryCondition", "spec.headerCondition",
                 "spec.priority", "spec.description", "spec.enabled", "spec.protected",
                 "spec.tags", "spec.responseId", "spec.responseBody", "spec.responseDescription",

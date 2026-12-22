@@ -89,7 +89,7 @@ curl http://localhost:8080/mock/users/1 -H 'X-Original-Host: api.example.com'
 
 **比對**
 - 可以比對 JSON、XML body（JSONPath、XPath）、query 參數與 header；進階運算式用 `matchSpec`。
-- 支援優先順序與萬用字元路徑，也內建規則測試。
+- 支援 `/users/{id}/orders` 這類路徑變數、萬用字元路徑與優先順序，也內建規則測試。
 - 選用的狀態機場景，可以模擬多步驟流程（WireMock 風格）。
 
 **回應**

@@ -21,8 +21,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * keys, since their result depends only on rules without a host/method constraint. Snapshot size therefore grows only with rule count,
  * rather than unbounded client-supplied {@code X-Original-Host} or method values.
  * <p>
- * Index each candidate set by path: use direct lookups for exact paths, and evaluate {@code *} and {@code /x/*} patterns individually.
- * Merge matches in the original priority order. Regardless of total rules for the host and method, lookup cost depends only on matching rules.
+ * Index each candidate set by path: use direct lookups for exact paths, and evaluate {@code *}, {@code /x/*} and {@code {name}} patterns
+ * individually. Merge matches in the original priority order. Regardless of total rules for the host and method, lookup cost depends only on matching rules.
  */
 final class HttpRuleSnapshot {
 
@@ -93,8 +93,8 @@ final class HttpRuleSnapshot {
     }
 
     /**
-     * Filter {@link #candidates(String, String)} by request path without changing order;
-     * results match applying {@link HttpPathPattern#matches} to every candidate.
+     * Filter {@link #candidates(String, String)} by request path; results match applying {@link HttpPathPattern#matches}
+     * to every candidate. Order changes only for {@code {name}} rules, see {@link HttpRuleService#arrangeForPath}.
      */
     List<HttpRule> candidates(String host, String method, String path) {
         return candidateSet(host, method).forPath(path);
@@ -186,25 +186,36 @@ final class HttpRuleSnapshot {
 
         /** Exact path to rule positions in {@link #ordered}, in increasing order. */
         private final Map<String, int[]> exact;
-        /** Positions of {@code *} and {@code /x/*} rules, in increasing order; omit pathless rules because they cannot match any request. */
+        /** Positions of {@code *}, {@code /x/*} and {@code {name}} rules, in increasing order; omit pathless rules because they cannot match any request. */
         private final int[] patterns;
+        /** For each rule in {@link #patterns}, what every matching path starts with; rejects most rules without visiting them. */
+        private final String[] prefixes;
+        private final boolean hasTemplates;
 
         Candidates(RuleCandidates<HttpRule> ordered) {
             this.ordered = ordered;
             Map<String, List<Integer>> byPath = new HashMap<>();
             List<Integer> patternPositions = new ArrayList<>();
+            boolean templates = false;
             for (int i = 0; i < ordered.size(); i++) {
-                String matchKey = ordered.get(i).getMatchKey();
-                if (HttpPathPattern.isExact(matchKey)) {
+                HttpRule rule = ordered.get(i);
+                String matchKey = rule.getMatchKey();
+                if (HttpPathPattern.isExact(rule)) {
                     byPath.computeIfAbsent(matchKey, path -> new ArrayList<>()).add(i);
                 } else if (matchKey != null) {
                     patternPositions.add(i);
+                    templates |= HttpPathPattern.variableCount(rule) > 0;
                 }
             }
             Map<String, int[]> index = new HashMap<>(byPath.size() * 2);
             byPath.forEach((path, positions) -> index.put(path, toArray(positions)));
             this.exact = Map.copyOf(index);
             this.patterns = toArray(patternPositions);
+            this.prefixes = new String[patterns.length];
+            for (int i = 0; i < patterns.length; i++) {
+                prefixes[i] = HttpPathPattern.commonPrefix(ordered.get(patterns[i]));
+            }
+            this.hasTemplates = templates;
         }
 
         List<HttpRule> ordered() {
@@ -221,13 +232,15 @@ final class HttpRuleSnapshot {
                 if (p == patterns.length || (e < exactPositions.length && exactPositions[e] < patterns[p])) {
                     result.add(ordered.entry(exactPositions[e++]));
                 } else {
-                    RuleCandidates.Entry<HttpRule> entry = ordered.entry(patterns[p++]);
-                    if (HttpPathPattern.matches(entry.rule().getMatchKey(), path)) {
-                        result.add(entry);
+                    String prefix = prefixes[p];
+                    int position = patterns[p++];
+                    if ((path == null || path.startsWith(prefix)) && HttpPathPattern.matches(ordered.get(position), path)) {
+                        result.add(ordered.entry(position));
                     }
                 }
             }
-            return RuleCandidates.ofEntries(result);
+            return RuleCandidates.ofEntries(hasTemplates && result.size() > 1
+                    ? HttpRuleService.arrangeForPath(result, RuleCandidates.Entry::rule) : result);
         }
 
         private static int[] toArray(List<Integer> positions) {

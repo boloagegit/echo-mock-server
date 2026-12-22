@@ -102,6 +102,39 @@ class RuleOrderServiceTest {
         assertThat(service.issues().issues()).containsOnlyKeys("exact");
     }
 
+    private static HttpRule template(String id, String path, int priority) {
+        HttpRule rule = http(id, "GET", path, priority, null);
+        rule.setPathTemplate(true);
+        return rule;
+    }
+
+    @Test
+    void pathVariablesComeAfterExactPathsAndBeforePrefixes() {
+        RuleOrderService service = service(
+                template("two", "/users/{id}/{part}", 0),
+                template("one", "/users/{id}/orders", 0),
+                http("exact", "GET", "/users/me/orders", 0, null),
+                http("prefix", "GET", "/users/*", 0, null));
+
+        assertThat(service.orderFor("one").orElseThrow().entries()).extracting(RuleOrderService.Entry::id)
+                .containsSubsequence("one", "two", "prefix");
+        assertThat(service.orderFor("exact").orElseThrow().entries()).extracting(RuleOrderService.Entry::id)
+                .containsExactly("exact", "one", "two", "prefix");
+        assertThat(service.issues().issues()).isEmpty();
+    }
+
+    @Test
+    void aPathWithVariablesCoversTheMoreSpecificOnesAfterIt() {
+        RuleOrderService service = service(
+                template("any", "/users/{id}/{part}", 10),
+                template("orders", "/users/{id}/orders", 5),
+                http("mine", "GET", "/users/me/orders", 0, null),
+                http("literal", "GET", "/users/{id}", 0, null),
+                http("deeper", "GET", "/users/me/orders/1", 0, null));
+
+        assertThat(service.issues().issues()).containsOnlyKeys("orders", "mine");
+    }
+
     @Test
     void rulesThatOnlyApplyInAScenarioStateDoNotBlockOthers() {
         HttpRule gated = http("gated", "POST", "/orders", 10, "type=vip");

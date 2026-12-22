@@ -4,6 +4,29 @@
 
 How a request finds its rule, the condition syntax, stateful scenarios and response templates.
 
+## HTTP Paths
+
+| matchKey | Matches | Does not match |
+|----------|---------|----------------|
+| `/users/me` | `/users/me` only | everything else |
+| `/users/{id}/orders` | `/users/123/orders`, `/users/abc/orders` | `/users/123`, `/users/1/2/orders` |
+| `/files/{name}.json` | `/files/report.json` | `/files/report.xml` |
+| `/users/*` | everything below `/users/`, at any depth | `/users` |
+| `/users/{id}/*` | everything below `/users/123/` | `/users/123` |
+| `*` | every path | |
+
+`{name}` stands for one or more characters other than `/`. The name can contain letters, digits, `_`, `-`
+and `.`; it is only a label. Anything else in braces is plain text. The query string is not part of the
+comparison, and percent-encoded characters are compared as sent.
+
+### Rules created before path variables existed
+
+In earlier versions braces were plain text, so a rule with `/users/{id}` never matched a normal request.
+Those rules stay that way after an upgrade: turn on **{ } is any value** beside the path in the rule editor
+(or set `"pathTemplate": true` through the API) to make them match any value. New rules have it on. An API
+update that omits `pathTemplate` and keeps the path also keeps the stored setting, and JSON files exported
+by an earlier version import as plain text.
+
 ## Rule Matching Priority
 
 When multiple rules match the same request, the system selects based on the following order:
@@ -12,8 +35,9 @@ When multiple rules match the same request, the system selects based on the foll
 
 1. **matchKey specificity** – Exact paths take priority over wildcard `*`
 2. **priority field** – Higher number = higher priority (default 0)
-3. **targetHost specificity** (HTTP) – Specified host takes priority over empty value
-4. **Creation time** – Newer rules take priority
+3. **Path variables** (HTTP) – At the same priority, `/users/{id}` comes after `/users/me` and before `/users/*`; fewer variables come first
+4. **targetHost specificity** (HTTP) – Specified host takes priority over empty value
+5. **Creation time** – Newer rules take priority. This also decides between `/users/me` and `/users/*`: give the exact path a higher priority if it was created first
 
 ### Matching Logic
 

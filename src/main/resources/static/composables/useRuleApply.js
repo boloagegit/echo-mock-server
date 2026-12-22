@@ -194,6 +194,7 @@ const useRuleApply = ({ showToast, showConfirm, t, requireLogin, login, loadRule
             protocol: form.protocol,
             targetHost: http ? (form.targetHost || null) : null,
             matchKey: form.matchKey,
+            pathTemplate: http && hasPathVariables(form.matchKey) ? form.pathTemplate !== false : null,
             method: http ? form.method : null,
             bodyCondition: serializeConditions(conditions, 'body'),
             queryCondition: http ? serializeConditions(conditions, 'query') : null,
@@ -274,6 +275,7 @@ const useRuleApply = ({ showToast, showConfirm, t, requireLogin, login, loadRule
                 protocol: spec.protocol || 'HTTP',
                 targetHost: spec.targetHost || '',
                 matchKey: spec.matchKey || '',
+                pathTemplate: spec.pathTemplate ?? null,
                 method: spec.method || 'GET',
                 priority: spec.priority ?? 0,
                 description: spec.description || '',
@@ -522,7 +524,9 @@ const useRuleApply = ({ showToast, showConfirm, t, requireLogin, login, loadRule
                 issue(errors, 'TYPE', field.path, { type: t('rules.applyType' + field.type.charAt(0).toUpperCase() + field.type.slice(1)) });
                 continue;
             }
-            if (field.allowedValues?.length && !field.allowedValues.includes(value)) {
+            // apiVersion is checked above: the schema lists only v2, but a rule without spec.match is a v1 document.
+            if (field.path !== 'apiVersion'
+                && field.allowedValues?.length && !field.allowedValues.includes(value)) {
                 issue(errors, 'ALLOWED_VALUES', field.path, { allowedValues: field.allowedValues });
             }
             if (field.minimum != null && value < field.minimum) {

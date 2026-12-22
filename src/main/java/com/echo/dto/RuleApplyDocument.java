@@ -75,6 +75,8 @@ public class RuleApplyDocument {
         private Protocol protocol;
         private String targetHost;
         private String matchKey;
+        /** Whether {@code {name}} in matchKey stands for any value; defaults to true on new rules. */
+        private Boolean pathTemplate;
         private String method;
         private String bodyCondition;
         private String queryCondition;

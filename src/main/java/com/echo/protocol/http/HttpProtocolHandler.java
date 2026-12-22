@@ -62,6 +62,8 @@ public class HttpProtocolHandler extends AbstractProtocolHandler {
                 .protocol(Protocol.HTTP)
                 .targetHost(r.getTargetHost())
                 .matchKey(r.getMatchKey())
+                .pathTemplate(HttpPathPattern.hasVariables(r.getMatchKey())
+                        ? Boolean.TRUE.equals(r.getPathTemplate()) : null)
                 .method(r.getMethod())
                 .bodyCondition(r.getBodyCondition())
                 .matchSpec(MatchSpecs.read(r.getMatchSpec()).orElse(null))
@@ -115,6 +117,7 @@ public class HttpProtocolHandler extends AbstractProtocolHandler {
                 .forwardOverrides(com.echo.service.HttpForwardOverrides.toStored(dto.getForwardOverrides()))
                 .targetHost(dto.getTargetHost())
                 .matchKey(dto.getMatchKey())
+                .pathTemplate(dto.getPathTemplate())
                 .method(dto.getMethod())
                 .bodyCondition(dto.getBodyCondition())
                 .matchSpec(MatchSpecs.toStored(dto.getMatchSpec()))
@@ -191,7 +194,7 @@ public class HttpProtocolHandler extends AbstractProtocolHandler {
     public List<HttpRule> findWithFallback(String targetHost, String matchKey, String method) {
         List<HttpRule> result = new ArrayList<>();
         for (HttpRule rule : findByHostAndMethod(targetHost, method)) {
-            if (HttpPathPattern.matches(rule.getMatchKey(), matchKey)) {
+            if (HttpPathPattern.matches(rule, matchKey)) {
                 result.add(rule);
             }
         }
@@ -351,7 +354,9 @@ public class HttpProtocolHandler extends AbstractProtocolHandler {
             Map<String, String> headers = (Map<String, String>) request.getOrDefault("headers", Map.of());
             int serverPort = (int) request.getOrDefault("serverPort", 8080);
             
-            String path = httpRule.getMatchKey().equals("*") ? "/test" : httpRule.getMatchKey();
+            String path = httpRule.getMatchKey().equals("*") ? "/test"
+                    : HttpPathPattern.usesVariables(httpRule) ? HttpPathPattern.samplePath(httpRule.getMatchKey())
+                    : httpRule.getMatchKey();
             String url = "http://localhost:" + serverPort + "/mock" + path + (query.isEmpty() ? "" : "?" + query);
             
             RestTemplate restTemplate = new RestTemplate();

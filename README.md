@@ -89,7 +89,7 @@ Rules can also match on body, query and header conditions, and they can return t
 
 **Matching**
 - Conditions on JSON and XML bodies (JSONPath and XPath), query parameters and headers. Advanced expressions use `matchSpec`.
-- Priorities, wildcard paths and a built-in rule tester.
+- Path variables such as `/users/{id}/orders`, wildcard paths, priorities and a built-in rule tester.
 - Optional stateful scenarios for multi-step flows, in the style of WireMock.
 
 **Responses**

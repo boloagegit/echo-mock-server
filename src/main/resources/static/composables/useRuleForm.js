@@ -527,7 +527,7 @@ const useRuleForm = (deps) => {
         const isSse = form.value.sseEnabled && form.value.protocol === 'HTTP';
         testSseMode.value = isSse;
         if (isSse) {
-            const path = form.value.matchKey === '*' ? '/test' : form.value.matchKey;
+            const path = ruleTestPath(form.value);
             const q = testParams.value.query;
             const url = '/mock' + path + (q ? '?' + q : '');
             const hdrs = { 'Accept': 'text/event-stream', 'X-Original-Host': form.value.targetHost || '' };
@@ -616,6 +616,7 @@ const useRuleForm = (deps) => {
     const setProtocol = p => {
         form.value.protocol = p;
         form.value.matchKey = p === 'JMS' ? '*' : '';
+        form.value.pathTemplate = null;
         form.value.action = 'MOCK';
         form.value.forwardTargetMode = p === 'JMS' ? 'DEFAULT_CONNECTION' : 'ORIGINAL_HOST';
         form.value.httpTargetConnectionId = null;
@@ -631,7 +632,7 @@ const useRuleForm = (deps) => {
 
     const resetForm = () => {
         const protocol = localStorage.getItem('lastProtocol') || 'HTTP';
-        return { protocol, action: 'MOCK', forwardTargetMode: protocol === 'JMS' ? 'DEFAULT_CONNECTION' : 'ORIGINAL_HOST', httpTargetConnectionId: null, forwardOriginalHost: '', forwardOverrides: null, jmsTargetConnectionId: null, targetHost: '', matchKey: '', method: 'GET', status: 200, delayMs: 0, maxDelayMs: null, priority: 0, responseBody: '', responseDescription: '', responseHeaders: '', bodyCondition: '', queryCondition: '', headerCondition: '', description: '', enabled: true, isProtected: false, tags: '', responseMode: 'new', responseId: null, sseEnabled: false, sseLoopEnabled: false, faultType: 'NONE', scenarioName: '', requiredScenarioState: '', newScenarioState: '' };
+        return { protocol, action: 'MOCK', forwardTargetMode: protocol === 'JMS' ? 'DEFAULT_CONNECTION' : 'ORIGINAL_HOST', httpTargetConnectionId: null, forwardOriginalHost: '', forwardOverrides: null, jmsTargetConnectionId: null, targetHost: '', matchKey: '', pathTemplate: null, method: 'GET', status: 200, delayMs: 0, maxDelayMs: null, priority: 0, responseBody: '', responseDescription: '', responseHeaders: '', bodyCondition: '', queryCondition: '', headerCondition: '', description: '', enabled: true, isProtected: false, tags: '', responseMode: 'new', responseId: null, sseEnabled: false, sseLoopEnabled: false, faultType: 'NONE', scenarioName: '', requiredScenarioState: '', newScenarioState: '' };
     };
 
     const onResponseModeChange = () => {

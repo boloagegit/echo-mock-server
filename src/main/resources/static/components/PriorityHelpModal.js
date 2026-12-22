@@ -509,6 +509,7 @@ Authorization!=null               ✓ {{t('help.exNotMatch')}}</pre>
               <h3>{{t('help.tips')}}</h3>
               <ul>
                 <li v-html="t('help.tipWildcard')"></li>
+                <li v-html="t('help.tipPathTemplate')"></li>
                 <li v-html="t('help.tipDelay')"></li>
                 <li v-html="t('help.tipFormat')"></li>
                 <li v-html="t('help.tipTest')"></li>

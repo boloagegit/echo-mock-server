@@ -9,15 +9,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 ### Added
 - Administrators can grant individual accounts the **Import / export** permission on the Account Management page, so USER accounts (built-in or LDAP) can export and import rules and responses without becoming administrators. Grants are tied to the exact user name and to the account source (local or LDAP), so a look-alike or same-named local account never inherits another account's permission. Grants apply immediately and can be revoked at any time; destructive batch operations stay ADMIN only.
 - `ECHO_DEFAULT_USER_ENABLED=false` turns off the shared test account `user` (role USER). It stays on by default so existing sign-ins keep working; startup logs a warning while it is on.
+- HTTP rule paths can contain variables: `/users/{id}/orders` matches `/users/123/orders`. At the same priority such a rule comes after exact paths and before `/users/*`. Rules created from now on, including OpenAPI imports, use this by default. Rules that already exist keep matching exactly what they matched before; turn on **{ } is any value** beside the path in the rule editor (`pathTemplate` in the API) to use it there. The setting is stored in a new nullable column, `http_rules.path_template`; add it first if you manage the database schema yourself. See [HTTP paths](docs/rules.md#http-paths).
 
 ### Security
 - `docker-compose.yml` no longer signs remembered logins with the public example key `change-me`. Without `ECHO_REMEMBER_ME_KEY`, Echo generates a private key in the data volume; Compose deployments that relied on the example sign in once more. An explicitly configured `change-me` still works and logs a warning at startup.
 
 ### Changed
+- Requests are matched against `/x/*` rules in about half the time; with 2,000 such rules on one host, finding the candidates took 46–57 µs and now takes 26–29 µs.
 - The console follows one documented style scale: six corner sizes and seven text sizes, each with a fixed role, one look for every "pick one" control, and dialogs, menus, and drawers that share the same edges. Unselected filters no longer look disabled in the light theme. Operations, shortcuts, defaults, and saved data are unchanged. The rules and their sources are in `DESIGN.md`, and a test rejects values outside the scale.
 
 ### Fixed
 - The ⋯ menu in list rows shows every action again. Items were laid out side by side and clipped, which hid history, export, view response, reset password, resolve, and copy actions behind the menu edge.
+- Rules without advanced conditions can be saved from the **Declarative** tab of the rule editor again, and edits made there carry back to the form. The editor rejected them with "apiVersion only accepts: echo.mock/v2" although the server accepts both versions.
 - JSON and XML colors in the code viewer are readable in the dark theme; the bundled editor palette no longer overrides the console colors.
 - Content sits at the same distance from both sides of lists, dialogs, drawers, the rule editor, and the quick start guide; the space reserved for a scrollbar no longer makes the right side wider. Rule editor pane titles, keyboard hints, and close buttons line up with the controls next to them.
 - Settings no longer shows a one-pixel scrollbar beside its tabs.

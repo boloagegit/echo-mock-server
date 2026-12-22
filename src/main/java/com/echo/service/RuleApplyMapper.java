@@ -30,6 +30,7 @@ public class RuleApplyMapper {
                 .protocol(spec.getProtocol())
                 .targetHost(spec.getTargetHost())
                 .matchKey(spec.getMatchKey())
+                .pathTemplate(spec.getPathTemplate())
                 .method(spec.getMethod())
                 .bodyCondition(spec.getBodyCondition())
                 .queryCondition(spec.getQueryCondition())
@@ -85,6 +86,7 @@ public class RuleApplyMapper {
         boolean forwarding = !faulting && "FORWARD".equalsIgnoreCase(dto.getAction());
         if (http) {
             spec.targetHost(dto.getTargetHost())
+                    .pathTemplate(dto.getPathTemplate())
                     .method(dto.getMethod())
                     .queryCondition(dto.getQueryCondition())
                     .headerCondition(dto.getHeaderCondition())

@@ -45,6 +45,11 @@ final class RuleOrderAnalyzer {
         /** Candidate order matching actual evaluation, except tie-breaking handled by {@link Index}. */
         Comparator<R> order();
 
+        /** Final order of rules that apply to the same path or queue, given in {@link #order()}. */
+        default List<R> arrange(List<R> ordered) {
+            return ordered;
+        }
+
         /** Whether {@code broader} is a candidate for every request covered by {@code narrower}. */
         boolean covers(R broader, R narrower);
 
@@ -112,7 +117,8 @@ final class RuleOrderAnalyzer {
                     if (earlierPosition >= rulePosition) {
                         break;
                     }
-                    if (!gated(earlier) && route.covers(earlier, rule)) {
+                    if (!gated(earlier) && route.covers(earlier, rule)
+                            && route.arrange(List.of(earlier, rule)).get(0).equals(earlier)) {
                         if (earliest == null || earlierPosition < positionOf(earliest)) {
                             earliest = earlier;
                         }
@@ -138,7 +144,7 @@ final class RuleOrderAnalyzer {
                 }
             }
             ordered.sort(ranked);
-            return ordered;
+            return route.arrange(ordered);
         }
 
         /** Rules that are not in the index (for example, are disabled) are ranked after rules with the same sort criteria. */

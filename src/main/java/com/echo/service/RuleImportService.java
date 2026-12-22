@@ -11,6 +11,7 @@ import com.echo.entity.BaseRule;
 import com.echo.entity.Protocol;
 import com.echo.entity.Response;
 import com.echo.protocol.ProtocolHandlerRegistry;
+import com.echo.protocol.http.HttpPathPattern;
 
 import lombok.RequiredArgsConstructor;
 
@@ -203,6 +204,9 @@ public class RuleImportService {
             dto.setUpdatedBy(null);
             dto.setResponseId(null);
             dto.setUpdateExistingResponse(false);
+            if (bracesArePlainText(source)) {
+                dto.setPathTemplate(false);
+            }
             dto.setExportVersion(null);
             dto.setSourceConnectionName(null);
             if (needsResponse(dto)) {
@@ -380,6 +384,7 @@ public class RuleImportService {
                 String.valueOf(rule.getProtocol()),
                 normalized(rule.getTargetHost()),
                 normalized(rule.getMatchKey()),
+                String.valueOf(bracesArePlainText(rule)),
                 rule.getProtocol() == Protocol.HTTP
                         ? normalized(rule.getMethod()).toUpperCase(Locale.ROOT)
                         : "",
@@ -392,6 +397,12 @@ public class RuleImportService {
                 // Rules gated on different scenario states are eligible at different times.
                 normalized(rule.getScenarioName()),
                 normalized(rule.getRequiredScenarioState()));
+    }
+
+    /** Exports made before {@code {name}} was supported lack the setting; their source matched braces as plain text. */
+    private static boolean bracesArePlainText(RuleDto rule) {
+        return rule.getProtocol() == Protocol.HTTP && HttpPathPattern.hasVariables(rule.getMatchKey())
+                && (rule.getPathTemplate() != null ? !rule.getPathTemplate() : rule.getExportVersion() != null);
     }
 
     private static String normalized(String value) {
