@@ -191,7 +191,7 @@ class RuleEditModalResourceTest {
         assertThat(stylesheet)
                 .doesNotContain(".protocol-btn.active { background: var(--btn-primary)")
                 .doesNotContain(".rule-editor-mode-switch button.active { background: var(--btn-primary)")
-                .contains(".rule-editor .form-block-header { color: var(--text-subtle); font-size: 11px; letter-spacing: 0.08em }");
+                .contains(".rule-editor .form-block-header { color: var(--text-subtle); font-size: var(--font-2xs); letter-spacing: 0.08em }");
         assertThat(console).contains(".modal-footer > .ui-button--quiet { color: var(--muted) }");
     }
 
@@ -206,8 +206,11 @@ class RuleEditModalResourceTest {
         assertThat(resourceText("static/console.css"))
                 .contains(".rule-left { container: rule-left / inline-size }")
                 .contains("@container rule-left (max-width: 500px) {\n    .rule-request-line .method-group .method-btn { padding-inline: 6px }")
-                .contains("@container rule-left (max-width: 380px) {\n    .rule-request-line { grid-template-columns: minmax(0, 1fr) }")
-                .contains(".ui-choice-group.rule-protocol-options > .rule-protocol-option { border: 0; background: transparent; box-shadow: none }");
+                .contains("@container rule-left (max-width: 380px) {\n    .rule-request-line { grid-template-columns: minmax(0, 1fr) }");
+        // The protocol, view, method and response choices use the shared look instead of their own.
+        assertThat(resourceText("static/style.css") + resourceText("static/console.css"))
+                .doesNotContain(".rule-protocol-option {")
+                .doesNotContain(".rule-editor-mode-switch button");
         // Field labels never outweigh the values they describe.
         assertThat(resourceText("static/style.css"))
                 .contains(".form-label { display: block; font-size: var(--font-base); font-weight: var(--font-weight-medium); color: var(--muted);")

@@ -13,7 +13,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 ### Security
 - `docker-compose.yml` no longer signs remembered logins with the public example key `change-me`. Without `ECHO_REMEMBER_ME_KEY`, Echo generates a private key in the data volume; Compose deployments that relied on the example sign in once more. An explicitly configured `change-me` still works and logs a warning at startup.
 
+### Changed
+- The console follows one documented style scale: six corner sizes and seven text sizes, each with a fixed role, one look for every "pick one" control, and dialogs, menus, and drawers that share the same edges. Unselected filters no longer look disabled in the light theme. Operations, shortcuts, defaults, and saved data are unchanged. The rules and their sources are in `DESIGN.md`, and a test rejects values outside the scale.
+
 ### Fixed
+- The ⋯ menu in list rows shows every action again. Items were laid out side by side and clipped, which hid history, export, view response, reset password, resolve, and copy actions behind the menu edge.
+- JSON and XML colors in the code viewer are readable in the dark theme; the bundled editor palette no longer overrides the console colors.
+- Content sits at the same distance from both sides of lists, dialogs, drawers, the rule editor, and the quick start guide; the space reserved for a scrollbar no longer makes the right side wider. Rule editor pane titles, keyboard hints, and close buttons line up with the controls next to them.
+- Settings no longer shows a one-pixel scrollbar beside its tabs.
+- On phone-width screens the issue title and the DELETE method are no longer cut off.
+- Opening the SDK Center no longer shifts the sidebar by 10 pixels.
 - Bulk imports of about 2000 rules work in one step: Excel/OpenAPI uploads now accept up to 10 MB (`ECHO_IMPORT_MAX_FILE_SIZE`, previously 1 MB) and JSON rule and response imports up to 32 MB (`ECHO_IMPORT_MAX_JSON_SIZE`, previously 10 MB). Oversized imports return HTTP 413 `IMPORT_TOO_LARGE` with the limit, and the console names the limit instead of reporting a sign-in failure. Other admin request limits are unchanged.
 - Admin API calls without an `Accept` header (plain `curl`) return JSON instead of 406, or a misleading 401 on endpoints that need no sign-in. Requests with an explicit `Accept` header and mock traffic are unchanged.
 - Checking or unchecking rows in a large import review no longer re-encodes the whole file each time; a 30 MB review revalidates in about 0.6 s instead of 2 s.

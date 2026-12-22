@@ -15,7 +15,7 @@ class BootExperienceResourceTest {
         String index = text("index.html");
         String head = index.substring(0, index.indexOf("</head>"));
 
-        assertThat(head).contains("<script src=\"/ui-boot.js?v=20261007.3\"></script>");
+        assertThat(head).contains("<script src=\"/ui-boot.js?v=20261222.1\"></script>");
         assertThat(text("ui-boot.js"))
                 .contains("root.setAttribute('data-theme', effective === 'light' ? 'light' : 'dark');")
                 .contains("root.setAttribute('data-density', density);")
