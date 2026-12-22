@@ -43,6 +43,8 @@ public class WebMvcConfig implements WebMvcConfigurer {
         this.tlsPolicy = tlsPolicy;
     }
     private static final List<MediaType> PROBE_DEFAULT_MEDIA_TYPES = List.of(MediaType.APPLICATION_JSON);
+    /** JSON first; the wildcard keeps endpoints that only produce another type, such as the Excel template, reachable. */
+    private static final List<MediaType> API_DEFAULT_MEDIA_TYPES = List.of(MediaType.APPLICATION_JSON, MediaType.ALL);
     private static final List<MediaType> BINARY_DEFAULT_MEDIA_TYPES = List.of(MediaType.APPLICATION_OCTET_STREAM);
 
     @Override
@@ -79,9 +81,13 @@ public class WebMvcConfig implements WebMvcConfigurer {
                 }
                 boolean probe = "/actuator/health/liveness".equals(path)
                         || "/actuator/health/readiness".equals(path);
-                // A plain curl/kube probe sends */* (or no Accept). Keep every other
-                // endpoint's original binary fallback and honor explicit Accept headers.
-                return probe ? PROBE_DEFAULT_MEDIA_TYPES : BINARY_DEFAULT_MEDIA_TYPES;
+                // A plain curl/kube probe sends */* (or no Accept). The console API answers those with
+                // JSON as well; the binary fallback used to turn them into 406, or 401 when anonymous.
+                // Keep every other path's original fallback and honor explicit Accept headers.
+                if (probe) {
+                    return PROBE_DEFAULT_MEDIA_TYPES;
+                }
+                return path != null && path.startsWith("/api/") ? API_DEFAULT_MEDIA_TYPES : BINARY_DEFAULT_MEDIA_TYPES;
             })
             .mediaType("css", MediaType.valueOf("text/css"))
             .mediaType("js", MediaType.valueOf("application/javascript"))

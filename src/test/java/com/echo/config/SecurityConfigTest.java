@@ -70,6 +70,28 @@ class SecurityConfigTest {
     }
 
     @Test
+    void sharedTestAccountStaysOnByDefaultAndCanBeTurnedOff() {
+        when(builtinUserRepository.findByUsername(anyString())).thenReturn(Optional.empty());
+        var user = config.inMemoryUserDetailsService(passwordEncoder, builtinUserRepository).loadUserByUsername("user");
+        assertThat(user.getAuthorities()).extracting(Object::toString).containsExactly("ROLE_USER");
+
+        ReflectionTestUtils.setField(config, "defaultUserEnabled", false);
+        UserDetailsService withoutUser = config.inMemoryUserDetailsService(passwordEncoder, builtinUserRepository);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> withoutUser.loadUserByUsername("user"))
+                .isInstanceOf(org.springframework.security.core.userdetails.UsernameNotFoundException.class);
+        assertThat(withoutUser.loadUserByUsername("admin").getAuthorities()).extracting(Object::toString)
+                .containsExactly("ROLE_ADMIN");
+    }
+
+    @Test
+    void anAdministratorNamedUserKeepsTheAdminRole() {
+        when(builtinUserRepository.findByUsername(anyString())).thenReturn(Optional.empty());
+        ReflectionTestUtils.setField(config, "adminUsername", "user");
+        var admin = config.inMemoryUserDetailsService(passwordEncoder, builtinUserRepository).loadUserByUsername("user");
+        assertThat(admin.getAuthorities()).extracting(Object::toString).containsExactly("ROLE_ADMIN");
+    }
+
+    @Test
     void passwordEncoder_shouldMatchCorrectAndRejectWrong() {
         String encoded = passwordEncoder.encode("test");
         assertThat(passwordEncoder.matches("test", encoded)).isTrue();
