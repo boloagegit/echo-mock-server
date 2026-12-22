@@ -2,6 +2,8 @@ package com.echo.integration.http;
 
 import com.echo.integration.base.BaseIntegrationTest;
 import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
+import org.apache.catalina.core.StandardWrapper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -14,13 +16,17 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.web.client.ResourceAccessException;
 
 import java.net.InetAddress;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.Arrays;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 
 /** Mock behavior that the opt-in Tomcat server must share with Undertow, on the fast path and through Spring MVC. */
 @TestPropertySource(properties = {"echo.http.server=tomcat", "echo.http.transport=native",
@@ -61,6 +67,48 @@ class TomcatServerIntegrationTest extends BaseIntegrationTest {
                 }
             }
         }
+    }
+
+    @Test
+    void metricsDescribeImmediateDelayedAndDroppedReplies() {
+        createHttpRule("/measured", "GET", "ok", null, 218, null, null, null, null, 0L, null, null);
+        createHttpRule("/measured-late", "GET", "ok", null, 219, null, null, null, null, 30L, null, null);
+        var dropped = createHttpRule("/measured-drop", "DELETE", "never sent");
+        dropped.setFaultType("CONNECTION_RESET");
+        assertThat(adminClient().exchange("/api/admin/rules/" + dropped.getId(), HttpMethod.PUT,
+                new HttpEntity<>(dropped), String.class).getStatusCode().is2xxSuccessful()).isTrue();
+        assertThat(exchange("/measured", null, false).getStatusCode().value()).isEqualTo(218);
+        assertThat(exchange("/measured-late", null, false).getStatusCode().value()).isEqualTo(219);
+        assertThatThrownBy(() -> restTemplate.exchange("/mock/measured-drop", HttpMethod.DELETE, null, String.class))
+                .isInstanceOf(ResourceAccessException.class);
+        await().atMost(Duration.ofSeconds(3)).untilAsserted(() -> {
+            assertThat(observed("GET", "218", "SUCCESS", "none")).isEqualTo(1);
+            assertThat(observed("GET", "219", "SUCCESS", "none")).isEqualTo(1);
+            assertThat(observed("DELETE", "UNKNOWN", "UNKNOWN", "IOException")).isPositive();
+        });
+    }
+
+    private long observed(String method, String status, String outcome, String exception) {
+        return meters.find("http.server.requests").tags("uri", "/mock/**", "method", method, "status", status,
+                "outcome", outcome, "exception", exception).timers().stream().mapToLong(Timer::count).sum();
+    }
+
+    @Test
+    void gracefulShutdownCanSeeAnUploadInProgress() throws Exception {
+        createHttpRule("/uploading", "POST", "done");
+        exchange("/uploading", "warm up", false);
+        var host = ((TomcatWebServer) context.getWebServer()).getTomcat().getHost();
+        var servlet = (StandardWrapper) host.findChildren()[0].findChild("dispatcherServlet");
+        await().atMost(Duration.ofSeconds(3)).until(() -> servlet.getCountAllocated() == 0);
+        try (var socket = new Socket(InetAddress.getLoopbackAddress(), context.getWebServer().getPort())) {
+            socket.setSoTimeout(3000);
+            socket.getOutputStream().write(("POST /mock/uploading HTTP/1.1\r\nHost: localhost\r\n"
+                    + "Content-Length: 4\r\nConnection: close\r\n\r\nab").getBytes(StandardCharsets.US_ASCII));
+            await().atMost(Duration.ofSeconds(3)).until(() -> servlet.getCountAllocated() == 1);
+            socket.getOutputStream().write("cd".getBytes(StandardCharsets.US_ASCII));
+            assertThat(new String(socket.getInputStream().readAllBytes(), StandardCharsets.US_ASCII)).endsWith("done");
+        }
+        await().atMost(Duration.ofSeconds(3)).until(() -> servlet.getCountAllocated() == 0);
     }
 
     @ParameterizedTest

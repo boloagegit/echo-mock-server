@@ -9,25 +9,23 @@ import com.echo.pipeline.MockResponse;
 import com.echo.pipeline.PipelineResult;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
-import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationRegistry;
 import jakarta.servlet.AsyncContext;
 import jakarta.servlet.AsyncEvent;
 import jakarta.servlet.AsyncListener;
-import jakarta.servlet.Filter;
-import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
-import jakarta.servlet.ServletOutputStream;
-import jakarta.servlet.ServletRequest;
-import jakarta.servlet.ServletResponse;
-import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.Servlet;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpServletResponse;
+import org.apache.catalina.Wrapper;
 import org.apache.catalina.connector.CoyoteOutputStream;
+import org.apache.catalina.connector.Request;
+import org.apache.catalina.connector.Response;
+import org.apache.catalina.valves.ValveBase;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.util.function.SingletonSupplier;
-import org.springframework.web.filter.ServerHttpObservationFilter;
 
 import java.io.IOException;
 import java.net.SocketTimeoutException;
@@ -48,13 +46,14 @@ import java.util.function.Supplier;
 
 /**
  * The fast mock path when Echo runs on Tomcat: ordinary mock requests go straight to the pipeline, ahead of
- * Spring Security and MVC. Eligibility, limits and error answers match {@link NativeMockHttpHandler}.
+ * the Servlet filters, Spring Security and MVC. It is a valve because the filter chain and the layers around it
+ * cost more than serving a small mock response. Eligibility, limits and error answers match {@link NativeMockHttpHandler}.
  *
  * <p>Differences that come from Tomcat: uploads and response writes use blocking I/O on a Tomcat or worker
  * thread, and a client that disconnects while a delayed or forwarded reply is pending is noticed only when
  * the reply is written or the deadline passes.</p>
  */
-final class TomcatMockFastPath implements Filter {
+final class TomcatMockFastPath extends ValveBase {
     private static final Logger LOG = LoggerFactory.getLogger(TomcatMockFastPath.class);
     private static final int READ_WINDOW = 64 * 1024;
     private static final int WRITE_SLICE = 256 * 1024;
@@ -75,6 +74,7 @@ final class TomcatMockFastPath implements Filter {
                        Supplier<NativeHttpCompatibility> compatibility,
                        ScheduledExecutorService scheduler, NativeHttpResources resources, long timeoutMs,
                        boolean segmentedForwarding) {
+        super(true);
         this.compatibility = SingletonSupplier.of(compatibility);
         this.services = SingletonSupplier.of(() -> {
             MeterRegistry meters = registries.getObject();
@@ -91,36 +91,86 @@ final class TomcatMockFastPath implements Filter {
     }
 
     @Override
-    public void doFilter(ServletRequest servletRequest, ServletResponse servletResponse, FilterChain chain)
-            throws IOException, ServletException {
-        var request = (HttpServletRequest) servletRequest;
-        var response = (HttpServletResponse) servletResponse;
-        Map<String, String> headers = eligibleHeaders(request);
+    public void invoke(Request request, Response response) throws IOException, ServletException {
+        // An asynchronous request comes through here again when it is dispatched back to its servlet.
+        Map<String, String> headers = request.isAsync() ? null : eligibleHeaders(request);
         Charset charset = headers == null ? null : MockFastPathRules.bodyCharset(request.getContentType());
         if (charset == null || !compatibility.obtain().supported()) {
-            chain.doFilter(request, response);
+            getNext().invoke(request, response);
             return;
         }
-        Services current = services.obtain();
-        ServerHttpObservationFilter.findObservationContext(request)
-                .ifPresent(context -> context.setPathPattern("/mock/**"));
-        current.requests().increment();
-        var lease = resources.acquire();
-        if (lease == null) {
-            fail(response, 503, "Native HTTP capacity exhausted");
-            return;
-        }
-        boolean pending = false;
+        // Graceful shutdown waits for the requests that are counted on the servlet.
+        Wrapper wrapper = request.getWrapper();
+        Servlet servlet = wrapper.allocate();
         try {
-            pending = handle(new Call(request, response, lease, TomcatConnection.closer(request),
-                    current.observations().getCurrentObservation()), headers, charset, current);
+            serve(request, response, headers, charset);
         } finally {
-            if (!pending) lease.close();
+            wrapper.deallocate(servlet);
         }
     }
 
-    private record Call(HttpServletRequest request, HttpServletResponse response,
-                        NativeHttpResources.Lease lease, Runnable closeConnection, Observation observation) { }
+    private void serve(Request request, Response response, Map<String, String> headers, Charset charset)
+            throws IOException {
+        Services current = services.obtain();
+        var observation = MockHttpObservation.start(new ObservedRequest(request, response), current.observations());
+        current.requests().increment();
+        var lease = resources.acquire();
+        var call = new Call(request, response.getResponse(), lease, () -> TomcatConnection.close(response), observation);
+        boolean pending = false;
+        try (var scope = observation.openScope()) {
+            if (lease == null) {
+                fail(call.response(), 503, "Native HTTP capacity exhausted");
+                return;
+            }
+            pending = handle(call, headers, charset, current);
+        } catch (IOException undelivered) {
+            LOG.debug("HTTP reply was not delivered: {}", undelivered.getMessage());
+            observation.error(undelivered);
+            call.closeConnection();
+        } catch (RuntimeException error) {
+            observation.error(error);
+            throw error;
+        } finally {
+            if (!pending) {
+                if (lease != null) lease.close();
+                observation.stop(false);
+            }
+        }
+    }
+
+    /** Tomcat reuses its own objects for later requests, so a late reply only sees the response wrapper it disables. */
+    private record Call(Request request, HttpServletResponse response, NativeHttpResources.Lease lease,
+                        Runnable closer, MockHttpObservation observation) {
+        void closeConnection() {
+            closer.run();
+            observation.stop(true);
+        }
+    }
+
+    private static final class ObservedRequest extends MockHttpObservation.Context<Request> {
+        private final String method;
+        private final String url;
+        private final Response response;
+
+        ObservedRequest(Request request, Response response) {
+            super(request, Request::getHeader);
+            this.method = request.getMethod();
+            this.url = request.getRequestURI();
+            this.response = response;
+        }
+
+        @Override
+        String method() { return method; }
+
+        @Override
+        String url() { return url; }
+
+        @Override
+        int status() { return response.getStatus(); }
+
+        @Override
+        boolean responseStarted() { return response.isCommitted(); }
+    }
 
     /** Returns true when the reply is still pending and an asynchronous callback now owns the lease. */
     private boolean handle(Call call, Map<String, String> headers, Charset charset, Services current)
@@ -146,12 +196,12 @@ final class TomcatMockFastPath implements Filter {
             try {
                 bytes = readBody(call, length);
             } catch (IOException stalledOrMalformed) {
-                call.closeConnection().run();
+                call.closeConnection();
                 return false;
             }
             if (!lease.available()) {
                 // The rest of the body may still arrive, so a reply could not be framed safely.
-                call.closeConnection().run();
+                call.closeConnection();
                 return false;
             }
             if (bytes == null) {
@@ -176,7 +226,7 @@ final class TomcatMockFastPath implements Filter {
             pipelineFailed(call, error, trace);
             return false;
         }
-        AsyncContext async = call.request().startAsync(call.request(), response);
+        AsyncContext async = call.request().startAsync(call.request().getRequest(), response);
         new PendingReply(call, async, future, trace).start(deadline - System.nanoTime());
         return true;
     }
@@ -200,7 +250,7 @@ final class TomcatMockFastPath implements Filter {
     }
 
     /** Request headers (first value of each) for an eligible request, otherwise null. */
-    private static Map<String, String> eligibleHeaders(HttpServletRequest request) {
+    private static Map<String, String> eligibleHeaders(Request request) {
         if (!"HTTP/1.1".equals(request.getProtocol()) || !MockFastPathRules.isPlainMockPath(request.getRequestURI())
                 || !MockFastPathRules.supportsMethod(request.getMethod())) return null;
         Map<String, String> headers = TomcatConnection.newHeaderMap();
@@ -248,7 +298,7 @@ final class TomcatMockFastPath implements Filter {
     private void respond(Call call, PipelineResult result, Trace trace) throws IOException {
         if ("CONNECTION_RESET".equals(result.getFaultType())) {
             trace.end("FAULT_CONNECTION_RESET");
-            call.closeConnection().run();
+            call.closeConnection();
             return;
         }
         if (trace.enabled()) {
@@ -265,7 +315,7 @@ final class TomcatMockFastPath implements Filter {
     }
 
     private static void observeError(Call call, Throwable error) {
-        if (call.observation() != null) call.observation().error(error);
+        call.observation().error(error);
     }
 
     private static void pipelineFailed(Call call, Throwable error, Trace trace) throws IOException {
@@ -363,20 +413,14 @@ final class TomcatMockFastPath implements Filter {
 
     /** Writes in slices, so that a client reading very slowly is also disconnected at the deadline. */
     private static void write(Call call, ByteBuffer buffer) throws IOException {
-        ServletOutputStream out = call.response().getOutputStream();
+        var out = (CoyoteOutputStream) call.response().getOutputStream();
         for (int start = buffer.position(); start < buffer.limit(); start += WRITE_SLICE) {
             if (!call.lease().available()) {
-                call.closeConnection().run();
+                call.closeConnection();
                 throw new SocketTimeoutException("Response was not read before the deadline");
             }
             ByteBuffer slice = buffer.slice(start, Math.min(WRITE_SLICE, buffer.limit() - start));
-            if (out instanceof CoyoteOutputStream tomcat) {
-                tomcat.write(slice);
-            } else {
-                byte[] copy = new byte[slice.remaining()];
-                slice.get(copy);
-                out.write(copy);
-            }
+            out.write(slice);
         }
     }
 
@@ -471,11 +515,15 @@ final class TomcatMockFastPath implements Filter {
             } catch (IllegalStateException alreadyClosed) {
                 // Tomcat ended the exchange first, for example after a connection reset.
                 call.lease().close();
+                call.observation().stop(true);
             }
         }
 
         @Override
-        public void onComplete(AsyncEvent event) { call.lease().close(); }
+        public void onComplete(AsyncEvent event) {
+            call.lease().close();
+            call.observation().stop(false);
+        }
 
         @Override
         public void onError(AsyncEvent event) {

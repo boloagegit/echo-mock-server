@@ -23,6 +23,9 @@ public final class TomcatConnection {
                 ? () -> response.action(ActionCode.CLOSE_NOW, null) : null;
     }
 
+    /** Drops the connection of a request that Tomcat is serving. Safe from any thread. */
+    static void close(Response response) { response.getCoyoteResponse().action(ActionCode.CLOSE_NOW, null); }
+
     /** Tomcat reports header names in lower case, but templates may name them as the client wrote them. */
     public static Map<String, String> newHeaderMap() {
         return new TreeMap<>(String.CASE_INSENSITIVE_ORDER);

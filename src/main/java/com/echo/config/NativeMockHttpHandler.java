@@ -94,7 +94,7 @@ final class NativeMockHttpHandler implements HttpHandler {
             return;
         }
         Services current = services.obtain();
-        NativeHttpObservation observation = NativeHttpObservation.start(exchange, current.observations());
+        MockHttpObservation observation = NativeHttpObservation.start(exchange, current.observations());
         var lease = resources.acquire();
         current.requests().increment();
         exchange.addExchangeCompleteListener((ex, continuation) -> {
