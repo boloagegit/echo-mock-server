@@ -126,6 +126,8 @@ There is also a light theme:
 
 ## Performance
 
+> The figures below were measured before Echo moved to Spring Boot 4.2 and Tomcat. In a [direct comparison of both versions](https://github.com/boloagegit/echo-mock-server/pull/159), fixed, template and XML responses are at least as fast as before; 256 KB responses and forwarding handle about 10% fewer requests per second.
+
 ### Latest Hot-Path & Memory Comparison vs WireMock 3.13.2
 
 Echo outperforms **WireMock 3.13.2 standalone** across all 5 HTTP scenarios in both throughput (**1.6×–6.8× faster with recording off; 4.2×–30.8× faster with recording on**) and P99 tail latency (**1.2×–45× lower**), while using **45% less post-GC heap** and **41% less GC pause time** when recording is enabled.

@@ -126,6 +126,8 @@ curl http://localhost:8080/mock/users/1 -H 'X-Original-Host: api.example.com'
 
 ## 效能
 
+> 以下數字是 Echo 換到 Spring Boot 4.2 與 Tomcat 之前量的。[新舊版直接比較](https://github.com/boloagegit/echo-mock-server/pull/159)的結果：固定、範本與 XML 回應不比以前慢；256 KB 大回應與轉送每秒處理的請求約少一成。
+
 ### 最新熱路徑與記憶體優化 vs WireMock 3.13.2
 
 在全部 5 個 HTTP 情境中，Echo 在吞吐量（**紀錄關閉快 1.6×～6.8×；紀錄開啟快 4.2×～30.8×**）與 P99 尾端延遲（**快 1.2×～45×**）均全面領先 **WireMock 3.13.2 standalone**；開啟紀錄時 Full GC 後 Heap 更省 **45%**、GC 總暫停少 **41%**。

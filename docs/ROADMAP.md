@@ -30,7 +30,7 @@
 | 已完成 | Faker 假資料產生 | 內建假名字、地址、email 等產生器 |
 | 待開發 | Webhook/Callback | 匹配後主動呼叫另一個 URL |
 | 待開發 | Multipart 匹配 | 檔案上傳 API 的 request 匹配 |
-| 待評估 | Java SDK | 原生 client library |
+| 已完成 | Java SDK | Spring Boot Starter，把選定的 OpenFeign 呼叫導向 Echo；登入後從 SDK 中心下載 |
 | 待評估 | Testcontainers | 一行 code 在測試中啟動 Echo |
 
 ## Roadmap
@@ -118,6 +118,6 @@
 
 ### Phase 4 — SDK / Testcontainers（視用戶需求）
 
-- [ ] **4-1. Java SDK**
+- [x] **4-1. Java SDK**（Spring Boot Starter，支援 Spring Boot 3 與 4 的 OpenFeign）
 - [ ] **4-2. Testcontainers 整合**
 - [ ] **4-3. gRPC**
