@@ -25,7 +25,8 @@ import static org.awaitility.Awaitility.await;
         "echo.http.native.workers=2", "echo.http.native.max-requests=2",
         "echo.http.native.max-body-bytes=4096", "echo.http.native.max-buffered-bytes=16384"
 })
-@org.springframework.boot.test.autoconfigure.actuate.observability.AutoConfigureObservability
+@org.springframework.boot.micrometer.metrics.test.autoconfigure.AutoConfigureMetrics
+@org.springframework.boot.micrometer.tracing.test.autoconfigure.AutoConfigureTracing
 class NativeHttpCapacityIntegrationTest extends BaseIntegrationTest {
     @LocalServerPort int port;
     @Autowired MeterRegistry meters;

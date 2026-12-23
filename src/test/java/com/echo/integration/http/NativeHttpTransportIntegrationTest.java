@@ -23,7 +23,8 @@ import static org.awaitility.Awaitility.await;
 
 /** Live-port checks: prove native handling by default and exercise boundaries MVC-only tests cannot cover. */
 @TestPropertySource(properties = "echo.http.request-timeout-ms=2000")
-@org.springframework.boot.test.autoconfigure.actuate.observability.AutoConfigureObservability
+@org.springframework.boot.micrometer.metrics.test.autoconfigure.AutoConfigureMetrics
+@org.springframework.boot.micrometer.tracing.test.autoconfigure.AutoConfigureTracing
 class NativeHttpTransportIntegrationTest extends BaseIntegrationTest {
     @Autowired MeterRegistry meters;
     @LocalServerPort int port;
@@ -134,7 +135,7 @@ class NativeHttpTransportIntegrationTest extends BaseIntegrationTest {
                 .header("X-Test", "one\ttwo").build();
         var client = HttpClient.newHttpClient();
         var response = client.send(request, HttpResponse.BodyHandlers.ofString());
-        // Undertow may normalize legal header whitespace before either adapter sees it.
+        // The server may normalize legal header whitespace before either adapter sees it.
         // Compare with forced Servlet handling instead of inventing a stricter HTTP contract.
         var servletRequest = HttpRequest.newBuilder(request, (name, value) -> true)
                 .header("Forwarded", "for=127.0.0.1").build();

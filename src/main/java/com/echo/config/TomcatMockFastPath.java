@@ -47,7 +47,7 @@ import java.util.function.Supplier;
 /**
  * The fast mock path when Echo runs on Tomcat: ordinary mock requests go straight to the pipeline, ahead of
  * the Servlet filters, Spring Security and MVC. It is a valve because the filter chain and the layers around it
- * cost more than serving a small mock response. Eligibility, limits and error answers match {@link NativeMockHttpHandler}.
+ * cost more than serving a small mock response.
  *
  * <p>Differences that come from Tomcat: uploads and response writes use blocking I/O on a Tomcat or worker
  * thread, and a client that disconnects while a delayed or forwarded reply is pending is noticed only when
@@ -185,7 +185,7 @@ final class TomcatMockFastPath extends ValveBase {
             return false;
         }
         boolean hasBody = length > 0 || (length < 0 && call.request().getHeader("Transfer-Encoding") != null);
-        // Same estimate as the Undertow path: read buffer, copy and UTF-16 decoding.
+        // Estimate: read buffer, copy and UTF-16 decoding.
         if (hasBody && !lease.reserve(4L * (length < 0 ? resources.maxBodyBytes : length))) {
             fail(response, 503, "Native HTTP buffer capacity exhausted");
             return false;

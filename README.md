@@ -5,7 +5,7 @@
 [![CI](https://github.com/boloagegit/echo-mock-server/actions/workflows/ci.yml/badge.svg)](https://github.com/boloagegit/echo-mock-server/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/boloagegit/echo-mock-server)](https://github.com/boloagegit/echo-mock-server/releases)
 ![Java 17+](https://img.shields.io/badge/Java-17%2B-orange)
-![Spring Boot 3.5](https://img.shields.io/badge/Spring%20Boot-3.5-green)
+![Spring Boot 4.2](https://img.shields.io/badge/Spring%20Boot-4.2-green)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 **English** · [繁體中文](README_zh-TW.md)
@@ -232,7 +232,7 @@ The new cache is request-local, retains text results with limits of **128 entrie
 
 Bug reports, ideas and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for the build and test steps, and [CHANGELOG.md](CHANGELOG.md) for what changed. Report security issues privately as described in [SECURITY.md](SECURITY.md).
 
-Echo is built with Spring Boot 3.5, Undertow, Caffeine, embedded Artemis, Handlebars, Vue 3 and Bootstrap 5.
+Echo is built with Spring Boot 4.2, Tomcat, Caffeine, embedded Artemis, Handlebars, Vue 3 and Bootstrap 5.
 
 ## License
 

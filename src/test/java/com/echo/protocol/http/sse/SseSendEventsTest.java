@@ -24,6 +24,7 @@ import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anySet;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -55,7 +56,7 @@ class SseSendEventsTest {
 
         SsePlayerTestSupport.send(player, emitter, events, false, null, new HashMap<>(), "/test", "GET");
 
-        verify(emitter, times(2)).send(any(SseEmitter.SseEventBuilder.class));
+        verify(emitter, times(2)).send(anySet());
         verify(emitter).complete();
         verify(emitter, never()).completeWithError(any());
     }
@@ -72,7 +73,7 @@ class SseSendEventsTest {
         SsePlayerTestSupport.send(player, emitter, events, false, null, new HashMap<>(), "/test", "GET");
 
         // 2 sends: first normal event, then error event
-        verify(emitter, times(2)).send(any(SseEmitter.SseEventBuilder.class));
+        verify(emitter, times(2)).send(anySet());
         verify(emitter).completeWithError(any(RuntimeException.class));
         verify(emitter, never()).complete();
     }
@@ -87,7 +88,7 @@ class SseSendEventsTest {
 
         SsePlayerTestSupport.send(player, emitter, events, false, null, new HashMap<>(), "/test", "GET");
 
-        verify(emitter, never()).send(any(SseEmitter.SseEventBuilder.class));
+        verify(emitter, never()).send(anySet());
         verify(emitter).completeWithError(any(RuntimeException.class));
         verify(emitter, never()).complete();
     }
@@ -105,7 +106,7 @@ class SseSendEventsTest {
         SsePlayerTestSupport.send(player, emitter, events, false, null, new HashMap<>(), "/test", "GET");
 
         // Only 2 sends: first normal + error event; third event never sent
-        verify(emitter, times(2)).send(any(SseEmitter.SseEventBuilder.class));
+        verify(emitter, times(2)).send(anySet());
         verify(emitter).completeWithError(any(RuntimeException.class));
         verify(emitter, never()).complete();
     }
@@ -121,7 +122,7 @@ class SseSendEventsTest {
         SsePlayerTestSupport.send(player, emitter, events, false, null, new HashMap<>(), "/test", "GET");
 
         // Only 1 send: first normal event; abort sends nothing, third never reached
-        verify(emitter, times(1)).send(any(SseEmitter.SseEventBuilder.class));
+        verify(emitter, times(1)).send(anySet());
         verify(emitter).completeWithError(any(RuntimeException.class));
         verify(emitter, never()).complete();
     }
@@ -142,7 +143,7 @@ class SseSendEventsTest {
 
         playback.get(2, TimeUnit.SECONDS);
         assertThat(player.getPendingTaskCount()).isZero();
-        verify(emitter, never()).send(any(SseEmitter.SseEventBuilder.class));
+        verify(emitter, never()).send(anySet());
     }
 
     // --- Ordering verification: completeWithError called after sends ---
@@ -157,7 +158,7 @@ class SseSendEventsTest {
         SsePlayerTestSupport.send(player, emitter, events, false, null, new HashMap<>(), "/test", "GET");
 
         // 2 sends total (normal + error), then completeWithError
-        verify(emitter, times(2)).send(any(SseEmitter.SseEventBuilder.class));
+        verify(emitter, times(2)).send(anySet());
         verify(emitter).completeWithError(any(RuntimeException.class));
         verify(emitter, never()).complete();
     }

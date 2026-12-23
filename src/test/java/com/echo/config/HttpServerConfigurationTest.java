@@ -9,14 +9,14 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class HttpServerConfigurationTest {
     @ParameterizedTest
-    @ValueSource(strings = {"undertow", "tomcat"})
-    void supportedServersAreAccepted(String server) {
+    @ValueSource(strings = {"tomcat", "undertow"})
+    void tomcatAndTheEarlierUndertowSettingStart(String server) {
         assertThatCode(() -> new HttpServerConfiguration(server)).doesNotThrowAnyException();
     }
 
     @Test
     void anUnknownServerStopsTheStartupInsteadOfFallingBack() {
         assertThatThrownBy(() -> new HttpServerConfiguration("jetty"))
-                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("undertow or tomcat");
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("must be tomcat");
     }
 }

@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
+import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyEmitter;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.io.IOException;
@@ -311,10 +312,10 @@ public class SsePlayer {
             }
         }
 
-        private void send(SseEmitter.SseEventBuilder builder) throws IOException {
+        private void send(String event) throws IOException {
             writeStartedNanos = System.nanoTime();
             try {
-                emitter.send(builder);
+                emitter.send(Set.of(new ResponseBodyEmitter.DataWithMediaType(event, TEXT_UTF8)));
             } finally {
                 writeStartedNanos = 0;
             }
@@ -348,19 +349,14 @@ public class SsePlayer {
                 String effectiveType = event.type() == null ? "normal" : event.type();
                 switch (effectiveType) {
                     case "error" -> {
-                        SseEmitter.SseEventBuilder builder = SseEmitter.event()
-                                .name("error").data(wireData(data), TEXT_UTF8);
-                        if (event.id() != null) builder.id(event.id());
-                        send(builder);
+                        send("event:error\n" + wireData(data) + wireId(event.id()) + "\n");
                         sentEvents.incrementAndGet();
                         fail(new RuntimeException("SSE error event"), null);
                     }
                     case "abort" -> fail(new RuntimeException("SSE abort"), null);
                     default -> {
-                        SseEmitter.SseEventBuilder builder = SseEmitter.event().data(wireData(data), TEXT_UTF8);
-                        if (event.event() != null) builder.name(event.event());
-                        if (event.id() != null) builder.id(event.id());
-                        send(builder);
+                        String name = event.event() == null ? "" : "event:" + event.event() + "\n";
+                        send(wireData(data) + name + wireId(event.id()) + "\n");
                         sentEvents.incrementAndGet();
                         advance();
                     }
@@ -441,8 +437,16 @@ public class SsePlayer {
         }
     }
 
+    /**
+     * Written here instead of by Spring's event builder, whose output changed to "data: " in Spring 7.1.
+     * Clients that cut the text at "data:" would then find a space in front of the value.
+     */
     private static String wireData(String data) {
-        return data.replace("\r\n", "\n").replace('\r', '\n');
+        return "data:" + data.replace("\r\n", "\n").replace('\r', '\n').replace("\n", "\ndata:") + "\n";
+    }
+
+    private static String wireId(String id) {
+        return id == null ? "" : "id:" + id + "\n";
     }
 
     private static final class PendingTask {

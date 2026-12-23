@@ -5,7 +5,7 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import org.springframework.boot.autoconfigure.security.SecurityProperties;
+import org.springframework.boot.security.autoconfigure.web.servlet.SecurityFilterProperties;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -21,7 +21,7 @@ public class AdminLogQueryAdmissionConfiguration {
     FilterRegistrationBean<OncePerRequestFilter> adminLogQueryAdmissionFilter(AdminLogQueryAdmission admission) {
         var registration = new FilterRegistrationBean<OncePerRequestFilter>(new AdmissionFilter(admission));
         registration.setName("adminLogQueryAdmission");
-        registration.setOrder(SecurityProperties.DEFAULT_FILTER_ORDER + 1);
+        registration.setOrder(SecurityFilterProperties.DEFAULT_FILTER_ORDER + 1);
         registration.addUrlPatterns("/api/admin/logs");
         registration.setAsyncSupported(false);
         return registration;

@@ -32,7 +32,7 @@ class SseSchedulingRegressionTest {
             for (int i = 0; i < 8; i++) {
                 SseEmitter emitter = mock(SseEmitter.class);
                 doAnswer(call -> { entered.countDown(); release.await(5, TimeUnit.SECONDS); return null; })
-                        .when(emitter).send(any(SseEmitter.SseEventBuilder.class));
+                        .when(emitter).send(anySet());
                 playbacks.add(player.play(emitter, List.of(
                         new SsePlayer.SseEvent(null, "blocked", null, 0L, null)),
                         false, new SsePlayer.RequestContext(null, Map.of(), "/slow", "GET", null), 0, Trace.NONE));

@@ -3,8 +3,8 @@ package com.echo.service;
 import com.echo.agent.AgentStatus;
 import com.echo.agent.LogAgent;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.boot.actuate.health.Health;
-import org.springframework.boot.actuate.health.HealthIndicator;
+import org.springframework.boot.health.contributor.Health;
+import org.springframework.boot.health.contributor.HealthIndicator;
 import org.springframework.stereotype.Component;
 
 /** Observe existing workers and counters without reading spool bodies or opening database connections. */

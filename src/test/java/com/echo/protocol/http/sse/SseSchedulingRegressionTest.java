@@ -46,7 +46,7 @@ class SseSchedulingRegressionTest {
             verify(second, never()).cancel(anyBoolean());
             next.get().run();
             completion.get(1, TimeUnit.SECONDS);
-            verify(emitter, times(2)).send(any(SseEmitter.SseEventBuilder.class));
+            verify(emitter, times(2)).send(anySet());
             verify(emitter).complete();
         } finally {
             player.shutdown();
@@ -86,7 +86,7 @@ class SseSchedulingRegressionTest {
                         new SsePlayer.SseEvent(null, "forbidden", null, 30_000L, null)),
                         true, null, Map.of(), "/loop", "GET");
                 completion.get(1, TimeUnit.SECONDS);
-                verify(emitter, times(type.equals("error") ? 2 : 1)).send(any(SseEmitter.SseEventBuilder.class));
+                verify(emitter, times(type.equals("error") ? 2 : 1)).send(anySet());
                 verify(emitter).completeWithError(any(RuntimeException.class));
                 verify(emitter, never()).complete();
                 assertThat(player.getPendingTaskCount()).isZero();
@@ -114,7 +114,7 @@ class SseSchedulingRegressionTest {
                 List<SsePlayer.SseEvent> events = List.of(
                         new SsePlayer.SseEvent(null, "wait", null, 30_000L, null));
                 if (terminal.equals("disconnect")) {
-                    doThrow(new IOException("synthetic disconnect")).when(emitter).send(any(SseEmitter.SseEventBuilder.class));
+                    doThrow(new IOException("synthetic disconnect")).when(emitter).send(anySet());
                     events = List.of(new SsePlayer.SseEvent(null, "now", null, 0L, null));
                 }
                 var completion = SsePlayerTestSupport.start(player, emitter, events, true, null, Map.of(), "/loop", "GET");

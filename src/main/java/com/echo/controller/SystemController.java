@@ -183,7 +183,7 @@ public class SystemController {
         boolean loggedIn = user != null && !"anonymousUser".equals(user.getUsername());
         status.put("isLoggedIn", loggedIn);
         status.put("isAdmin", loggedIn && user.getAuthorities().stream()
-                .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN")));
+                .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority())));
         status.put("username", loggedIn ? user.getUsername() : null);
         // Export/import menus: ADMIN, or a USER account an administrator granted bulk transfer to.
         var authentication = SecurityContextHolder.getContext().getAuthentication();

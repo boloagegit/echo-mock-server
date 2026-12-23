@@ -1,5 +1,7 @@
 # HTTP I/O 執行緒調校
 
+> 本文只適用於 2026.11 以前、使用 Undertow 的版本。之後的版本使用 Tomcat，`SERVER_UNDERTOW_THREADS_IO` 仍可保留在設定中，但沒有作用；執行緒設定見 [HTTP 加速路徑](native-http.md#從-undertow-改為-tomcat)。
+
 Echo 保留 Undertow 依可見 CPU 數決定 I/O 執行緒的預設行為。不要把「I/O 執行緒越多越快」或「全部設成 1 最快」當成通則。
 
 在本次 4-core CPU quota、32 個 worker threads 的測試中，單一 I/O 降低了部分連線狀態重試成本，小型回應、模板與快速轉發有改善；完整 XML 解析及高併發的吞吐則有取捨。原始資料與限制見 [2026-10-15 調查](performance-investigation-2026-10-15.md)。

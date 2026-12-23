@@ -6,7 +6,7 @@ import com.echo.entity.Response;
 import com.echo.repository.ResponseRepository;
 import com.echo.service.HttpRuleService;
 import org.springframework.boot.builder.SpringApplicationBuilder;
-import org.springframework.boot.web.servlet.context.ServletWebServerApplicationContext;
+import org.springframework.boot.web.server.servlet.context.ServletWebServerApplicationContext;
 
 import java.lang.management.ManagementFactory;
 import java.net.URI;

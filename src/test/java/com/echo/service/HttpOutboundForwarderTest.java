@@ -207,8 +207,8 @@ class HttpOutboundForwarderTest {
 
         HttpHeaders copied = HttpOutboundForwarder.copyHeaders(source, false);
 
-        assertThat(copied).containsEntry("X-End-To-End", List.of("keep"));
-        assertThat(copied.keySet()).containsExactly("X-End-To-End");
+        assertThat(copied.get("X-End-To-End")).containsExactly("keep");
+        assertThat(copied.headerNames()).containsExactly("X-End-To-End");
     }
 
     @Test

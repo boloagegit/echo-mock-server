@@ -11,7 +11,7 @@ import java.util.Objects;
  */
 public final class VersionedResponseBody {
 
-    /** Maximum character length eligible for cached single-pass UTF-8 bytes (matches NativeMockHttpHandler streaming threshold). */
+    /** Maximum character length eligible for cached single-pass UTF-8 bytes (matches TomcatMockFastPath streaming threshold). */
     public static final int MAX_CACHED_UTF8_CHARS = 256 * 1024;
 
     private final String incarnation;
@@ -74,7 +74,7 @@ public final class VersionedResponseBody {
         return ByteBuffer.wrap(bytes).asReadOnlyBuffer();
     }
 
-    /** Lazily detects the default HTTP Content-Type matching NativeMockHttpHandler semantics. */
+    /** Lazily detects the default HTTP Content-Type matching TomcatMockFastPath semantics. */
     public String defaultContentType() {
         String ct = defaultContentType;
         if (ct == null) {

@@ -65,7 +65,7 @@ class ImportUploadLimitIntegrationTest extends BaseIntegrationTest {
             response = send(json("/api/admin/rules",
                     HttpRequest.BodyPublishers.ofString(importJson(100 * 1024))));
         } catch (java.io.IOException closed) {
-            // Undertow may close the connection before its 413 reaches a client still sending the body.
+            // The server may close the connection before its 413 reaches a client still sending the body.
             return;
         }
 

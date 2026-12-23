@@ -60,7 +60,6 @@ echo:
   http:
     alias: HTTP                 # HTTP protocol display name
     transport: native           # Default acceleration; ECHO_HTTP_TRANSPORT=servlet switches back
-    server: undertow            # Embedded HTTP server; ECHO_HTTP_SERVER=tomcat selects Tomcat
   stats:
     retention-days: 7           # Statistics retention days
   request-log:
@@ -120,7 +119,7 @@ HTTP target connection tests run asynchronously and have a complete deadline con
 
 The native HTTP/1.1 path is enabled by default. Its configurable limits are 10 MiB per request or response body, 512 active requests and 128 MiB of estimated buffering. Special requests and custom Servlet extensions keep Servlet handling. Set `ECHO_HTTP_TRANSPORT=servlet` and restart to use the original entry point. See [HTTP acceleration](native-http.md) for limits, timeouts, observations and compatibility, and [HTTP I/O tuning](http-io-tuning.md) for the I/O thread setting.
 
-Undertow is the default embedded server. `ECHO_HTTP_SERVER=tomcat` and a restart select Tomcat instead, with the same rules, data, limits and acceleration path; removing the variable switches back. Use `SERVER_TOMCAT_*` settings there, because `SERVER_UNDERTOW_THREADS_*` has no effect on Tomcat; the body limit `SERVER_UNDERTOW_MAX_HTTP_POST_SIZE` applies to both. Clients can notice a few differences, mainly that Tomcat refuses a `Host` name such as `echo_mock` whose last label contains an underscore, and sends no reason phrase in the status line. The full list is in [HTTP acceleration](native-http.md#改用-tomcat).
+Echo runs on an embedded Tomcat; versions up to 2026.11 used Undertow, which Spring Boot 4 no longer supports. Settings written for Undertow keep working: `SERVER_UNDERTOW_MAX_HTTP_POST_SIZE` is still the body limit and `SERVER_UNDERTOW_THREADS_WORKER` still sets the default for `ECHO_HTTP_NATIVE_WORKERS`. `SERVER_UNDERTOW_THREADS_IO` no longer has an effect; use `SERVER_TOMCAT_*` settings, such as `SERVER_TOMCAT_THREADS_MAX`, instead. Clients can notice a few small differences, for example no reason phrase in the status line. The full list is in [HTTP acceleration](native-http.md#從-undertow-改為-tomcat).
 
 ## Management query capacity and JMS target settings
 

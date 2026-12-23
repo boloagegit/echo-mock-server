@@ -24,7 +24,7 @@ java -version
 .\gradlew.bat bootJar
 ```
 
-`native` HTTP acceleration is an Undertow entry point, not a Linux-only executable. Windows development uses the same default transport and mock pipeline as Linux. Set environment variables with `$env:NAME = 'value'`; see the [Windows startup instructions](docs/install.md#start-the-server) and [HTTP transport guide](docs/native-http.md).
+`native` HTTP acceleration is an entry point inside the embedded Tomcat, not a Linux-only executable. Windows development uses the same default transport and mock pipeline as Linux. Set environment variables with `$env:NAME = 'value'`; see the [Windows startup instructions](docs/install.md#start-the-server) and [HTTP transport guide](docs/native-http.md).
 
 Git attributes keep source files and Linux launch scripts on LF, and `.bat` files on CRLF. Keep local databases under the checkout's `data` directory and stop Echo before cleaning or moving files that it has open. Deploy the JAR with Linux-specific configuration; do not copy Windows data paths or the `dev` profile into the deployment.
 
@@ -147,8 +147,8 @@ docs/                        # Documentation (docs/README.md is the index)
 
 | Category | Technology |
 |----------|-----------|
-| Framework | Spring Boot 3.5.16 |
-| Web Server | Undertow |
+| Framework | Spring Boot 4.2.1 |
+| Web Server | Tomcat |
 | Database | SQLite WAL (default), PostgreSQL, MySQL, MariaDB, SQL Server, and Oracle profiles |
 | Cache | Caffeine |
 | Messaging | Artemis (Embedded) |

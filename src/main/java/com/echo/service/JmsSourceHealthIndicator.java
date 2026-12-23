@@ -3,8 +3,8 @@ package com.echo.service;
 import com.echo.config.JmsProperties;
 import com.echo.jms.JmsConnectionManager;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.boot.actuate.health.Health;
-import org.springframework.boot.actuate.health.HealthIndicator;
+import org.springframework.boot.health.contributor.Health;
+import org.springframework.boot.health.contributor.HealthIndicator;
 import org.springframework.stereotype.Component;
 
 /** Observe the existing listener; a health probe must never open another broker connection. */
