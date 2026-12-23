@@ -14,8 +14,6 @@ import com.echo.service.HttpRuleService;
 import com.echo.service.RuleService;
 import com.echo.service.RequestLogService;
 import com.echo.service.ResponseTemplateService;
-import io.undertow.server.ServerConnection;
-import io.undertow.servlet.handlers.ServletRequestContext;
 import jakarta.annotation.PreDestroy;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -353,21 +351,8 @@ public class UniversalMockController {
     }
 
     private Runnable captureConnectionReset(HttpServletRequest request, HttpServletResponse response) {
-        ServletRequestContext requestContext = ServletRequestContext.current();
-        if (requestContext != null) {
-            ServerConnection connection = requestContext.getExchange().getConnection();
-            return () -> closeTransportConnection(connection);
-        }
         Runnable tomcat = TomcatConnection.closer(request);
         return tomcat != null ? tomcat : () -> closeResponseStream(response);
-    }
-
-    private void closeTransportConnection(ServerConnection connection) {
-        try {
-            connection.close();
-        } catch (IOException e) {
-            log.warn("Failed to reset transport connection: {}", e.getMessage());
-        }
     }
 
     private void closeResponseStream(HttpServletResponse response) {

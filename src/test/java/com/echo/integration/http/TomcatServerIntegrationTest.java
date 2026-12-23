@@ -6,10 +6,11 @@ import io.micrometer.core.instrument.Timer;
 import org.apache.catalina.core.StandardWrapper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.web.embedded.tomcat.TomcatWebServer;
-import org.springframework.boot.web.servlet.context.ServletWebServerApplicationContext;
+import org.springframework.boot.tomcat.TomcatWebServer;
+import org.springframework.boot.web.server.servlet.context.ServletWebServerApplicationContext;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -28,7 +29,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
-/** Mock behavior that the opt-in Tomcat server must share with Undertow, on the fast path and through Spring MVC. */
+/** Mock behavior that must survive the change from Undertow to Tomcat, on the fast path and through Spring MVC. */
 @TestPropertySource(properties = {"echo.http.server=tomcat", "echo.http.transport=native",
         "server.undertow.max-http-post-size=65536", "echo.http.native.max-body-bytes=65536"})
 class TomcatServerIntegrationTest extends BaseIntegrationTest {
@@ -138,6 +139,22 @@ class TomcatServerIntegrationTest extends BaseIntegrationTest {
     void encodedSlashIsJudgedByTheSecurityFirewall() throws Exception {
         assertThat(raw("GET /mock/a%2Fb HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n"))
                 .startsWith("HTTP/1.1 401");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"echo_mock,", "echo_mock:8080,", "echo_mock,192.0.2.1", "my_echo.local_net:8080,192.0.2.1"})
+    void containerNamesWithUnderscoresAreAccepted(String host, String forwardedFor) throws Exception {
+        createHttpRule("/named", "GET", "{{request.headers.Host}}");
+        assertThat(raw("GET /mock/named HTTP/1.1\r\nHost: " + host + "\r\nConnection: close\r\n"
+                + (forwardedFor == null ? "" : "X-Forwarded-For: " + forwardedFor + "\r\n") + "\r\n"))
+                .startsWith("HTTP/1.1 200").endsWith(host);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"echo_mock/path", "echo_mock:80a", "user@echo_mock", "echo mock_1"})
+    void otherInvalidHostsAreStillRefused(String host) throws Exception {
+        assertThat(raw("GET /mock/named HTTP/1.1\r\nHost: " + host + "\r\nConnection: close\r\n\r\n"))
+                .startsWith("HTTP/1.1 400");
     }
 
     private ResponseEntity<String> exchange(String path, String body, boolean throughMvc) {

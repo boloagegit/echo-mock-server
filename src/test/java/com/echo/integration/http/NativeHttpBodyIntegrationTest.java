@@ -33,7 +33,8 @@ import static org.awaitility.Awaitility.await;
         "echo.http.transport=native", "echo.http.request-timeout-ms=5000",
         "echo.http.native.max-body-bytes=131072", "echo.http.native.max-buffered-bytes=1048576"
 })
-@org.springframework.boot.test.autoconfigure.actuate.observability.AutoConfigureObservability
+@org.springframework.boot.micrometer.metrics.test.autoconfigure.AutoConfigureMetrics
+@org.springframework.boot.micrometer.tracing.test.autoconfigure.AutoConfigureTracing
 class NativeHttpBodyIntegrationTest extends BaseIntegrationTest {
     private static final int LIMIT = 131072;
     @LocalServerPort int port;

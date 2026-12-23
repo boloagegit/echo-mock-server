@@ -14,7 +14,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReferenceArray;
 
-/** The standard {@code http.server.requests} observation of one request on the fast mock path, for either server. */
+/** The standard {@code http.server.requests} observation of one request on the fast mock path. */
 final class MockHttpObservation {
     private static final Convention CONVENTION = new Convention();
     private final Context<?> context;

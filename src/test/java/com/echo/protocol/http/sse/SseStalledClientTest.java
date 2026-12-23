@@ -19,6 +19,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anySet;
 import static org.mockito.Mockito.*;
 
 /** When the client is connected but not reading data, it cannot drag other streams; stuck writes close the connection after timeout. */
@@ -37,7 +38,7 @@ class SseStalledClientTest {
             for (int i = 0; i < 12; i++) {
                 SseEmitter emitter = mock(SseEmitter.class);
                 doAnswer(call -> { blocked.countDown(); release.await(10, TimeUnit.SECONDS); return null; })
-                        .when(emitter).send(any(SseEmitter.SseEventBuilder.class));
+                        .when(emitter).send(anySet());
                 var unused = player.play(emitter, List.of(new SsePlayer.SseEvent(null, "big", null, 0L, null)),
                         false, REQUEST, 0, Trace.NONE);
             }
@@ -45,7 +46,7 @@ class SseStalledClientTest {
 
             SseEmitter healthy = mock(SseEmitter.class);
             AtomicInteger sent = new AtomicInteger();
-            doAnswer(call -> { sent.incrementAndGet(); return null; }).when(healthy).send(any(SseEmitter.SseEventBuilder.class));
+            doAnswer(call -> { sent.incrementAndGet(); return null; }).when(healthy).send(anySet());
             CompletableFuture<Void> done = player.play(healthy, List.of(
                             new SsePlayer.SseEvent(null, "a", null, 10L, null),
                             new SsePlayer.SseEvent(null, "b", null, 10L, null),
@@ -70,7 +71,7 @@ class SseStalledClientTest {
             // Just like a real connection: the stuck write ends with IOException after the connection is closed
             if (!closed.await(10, TimeUnit.SECONDS)) throw new AssertionError("connection was not closed");
             throw new IOException("connection closed");
-        }).when(emitter).send(any(SseEmitter.SseEventBuilder.class));
+        }).when(emitter).send(anySet());
         try {
             long start = System.nanoTime();
             CompletableFuture<Void> done = player.play(emitter, List.of(new SsePlayer.SseEvent(null, "x", null, 0L, null)),
@@ -97,7 +98,7 @@ class SseStalledClientTest {
                     false, REQUEST, 0, Trace.NONE, closes::incrementAndGet);
 
             done.get(6, TimeUnit.SECONDS);
-            verify(emitter, times(2)).send(any(SseEmitter.SseEventBuilder.class));
+            verify(emitter, times(2)).send(anySet());
             verify(emitter).complete();
             assertThat(closes).hasValue(0);
         } finally {
@@ -120,7 +121,7 @@ class SseStalledClientTest {
                     false, REQUEST, 0, Trace.NONE);
 
             done.get(5, TimeUnit.SECONDS);
-            verify(emitter).send(any(SseEmitter.SseEventBuilder.class));
+            verify(emitter).send(anySet());
             verify(emitter).complete();
             assertThat(rejections.get()).isGreaterThanOrEqualTo(4);
         } finally {
@@ -137,7 +138,7 @@ class SseStalledClientTest {
         doAnswer(call -> {
             if (!closed.await(10, TimeUnit.SECONDS)) throw new AssertionError("connection was not closed");
             throw new IOException("connection closed");
-        }).when(emitter).send(any(SseEmitter.SseEventBuilder.class));
+        }).when(emitter).send(anySet());
         try {
             long start = System.nanoTime();
             player.play(emitter, List.of(new SsePlayer.SseEvent(null, "x", null, 0L, null)),
@@ -167,13 +168,13 @@ class SseStalledClientTest {
         CountDownLatch releaseFirst = new CountDownLatch(1);
         SseEmitter withoutCallback = mock(SseEmitter.class);
         doAnswer(call -> { releaseFirst.await(10, TimeUnit.SECONDS); return null; })
-                .when(withoutCallback).send(any(SseEmitter.SseEventBuilder.class));
+                .when(withoutCallback).send(anySet());
         CountDownLatch closed = new CountDownLatch(1);
         SseEmitter withCallback = mock(SseEmitter.class);
         doAnswer(call -> {
             if (!closed.await(10, TimeUnit.SECONDS)) throw new AssertionError("connection was not closed");
             throw new IOException("connection closed");
-        }).when(withCallback).send(any(SseEmitter.SseEventBuilder.class));
+        }).when(withCallback).send(anySet());
         try {
             CompletableFuture<Void> first = player.play(withoutCallback,
                     List.of(new SsePlayer.SseEvent(null, "x", null, 0L, null)), true, REQUEST, 0, Trace.NONE);

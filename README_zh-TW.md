@@ -5,7 +5,7 @@
 [![CI](https://github.com/boloagegit/echo-mock-server/actions/workflows/ci.yml/badge.svg)](https://github.com/boloagegit/echo-mock-server/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/boloagegit/echo-mock-server)](https://github.com/boloagegit/echo-mock-server/releases)
 ![Java 17+](https://img.shields.io/badge/Java-17%2B-orange)
-![Spring Boot 3.5](https://img.shields.io/badge/Spring%20Boot-3.5-green)
+![Spring Boot 4.2](https://img.shields.io/badge/Spring%20Boot-4.2-green)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 [English](README.md) · **繁體中文**
@@ -232,7 +232,7 @@ XML／XPath 比較使用[基準 d1f201c](https://github.com/boloagegit/echo-mock
 
 歡迎回報問題、提出想法或送 PR。建置與測試步驟見 [CONTRIBUTING.md](CONTRIBUTING.md)，版本變更見 [CHANGELOG.md](CHANGELOG.md)。安全性問題請依 [SECURITY.md](SECURITY.md) 私下回報。
 
-Echo 使用 Spring Boot 3.5、Undertow、Caffeine、內建 Artemis、Handlebars、Vue 3 與 Bootstrap 5。
+Echo 使用 Spring Boot 4.2、Tomcat、Caffeine、內建 Artemis、Handlebars、Vue 3 與 Bootstrap 5。
 
 ## 授權
 

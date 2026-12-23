@@ -23,7 +23,7 @@ public class TibcoFactoryProvider implements JmsTargetFactoryProvider {
             if (!ConnectionFactory.class.isAssignableFrom(factoryClass)) {
                 throw new IllegalStateException(
                         "TIBCO EMS client library (tibjms.jar) uses javax.jms namespace, " +
-                        "but this application requires jakarta.jms (Spring Boot 3.x). " +
+                        "but this application requires jakarta.jms. " +
                         "Please upgrade to TIBCO EMS 10.3+ client library.");
             }
 

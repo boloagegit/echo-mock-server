@@ -1300,7 +1300,7 @@ try:
     conn.request("GET", parsed_url.path, headers={"X-Original-Host": HOST})
     resp = conn.getresponse()
     resp_body = resp.read().decode()
-    # If the response can be read, body should be empty (Undertow may return empty 200 after closing outputStream)
+    # If the response can be read, body should be empty (some servers return an empty 200 after closing the output stream)
     conn_reset = (resp_body.strip() == "")
     conn.close()
 except (ConnectionResetError, http.client.RemoteDisconnected, BrokenPipeError, OSError):

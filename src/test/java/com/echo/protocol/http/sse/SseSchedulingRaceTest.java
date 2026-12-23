@@ -15,6 +15,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anySet;
 import static org.mockito.Mockito.*;
 
 class SseSchedulingRaceTest {
@@ -57,7 +58,7 @@ class SseSchedulingRaceTest {
             successor.get().run();
             playback.get(2, TimeUnit.SECONDS);
             verify(second, never()).cancel(false);
-            verify(emitter, times(2)).send(any(SseEmitter.SseEventBuilder.class));
+            verify(emitter, times(2)).send(anySet());
             verify(emitter).complete();
         } finally {
             if (timeout.get() != null) timeout.get().run();
@@ -82,7 +83,7 @@ class SseSchedulingRaceTest {
                     List.of(new SsePlayer.SseEvent(null, "later", null, 500L, null)),
                     false, null, Map.of(), "/race", "GET");
             verify(late).cancel(false);
-            verify(emitter, never()).send(any(SseEmitter.SseEventBuilder.class));
+            verify(emitter, never()).send(anySet());
         } finally {
             player.shutdown();
         }

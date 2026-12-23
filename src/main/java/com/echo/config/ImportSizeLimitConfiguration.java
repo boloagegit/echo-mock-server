@@ -1,20 +1,12 @@
 package com.echo.config;
 
-import io.undertow.server.HttpHandler;
-import io.undertow.server.HttpServerExchange;
-import io.undertow.server.protocol.http.HttpContinue;
-import io.undertow.util.Headers;
-import io.undertow.util.Methods;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.boot.autoconfigure.security.SecurityProperties;
-import org.springframework.boot.autoconfigure.web.servlet.MultipartProperties;
-import org.springframework.boot.web.embedded.undertow.UndertowServletWebServerFactory;
-import org.springframework.boot.web.server.WebServerFactoryCustomizer;
+import org.springframework.boot.security.autoconfigure.web.servlet.SecurityFilterProperties;
+import org.springframework.boot.servlet.autoconfigure.MultipartProperties;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -39,9 +31,9 @@ import java.util.Set;
  *   <li>Excel/OpenAPI uploads accept files up to {@code spring.servlet.multipart.max-file-size}.</li>
  * </ul>
  *
- * <p>An Undertow handler raises the limit for these ADMIN-only paths before anything reads the body
- * (Spring Security still authorizes them) and refuses a larger declared Content-Length at once. A
- * filter in front of Spring Security explains limits hit while reading. Either way the answer is 413
+ * <p>{@link RequestBodyLimitFilter} applies both limits (Spring Security still authorizes the imports) and
+ * refuses a larger declared Content-Length at once. A second filter in front of Spring Security explains
+ * limits hit while reading. Either way the answer is 413
  * with a JSON body naming the limit; before, it was an empty 413, or a 401 when a security filter
  * happened to parse the upload.</p>
  */
@@ -85,14 +77,6 @@ public class ImportSizeLimitConfiguration {
     }
 
     @Bean
-    WebServerFactoryCustomizer<UndertowServletWebServerFactory> importSizeLimitCustomizer(Limits limits) {
-        return factory -> factory.addDeploymentInfoCustomizers(info ->
-                info.addInitialHandlerChainWrapper(next -> new RaiseEntityLimit(next, limits)));
-    }
-
-    /** Tomcat counterpart of the handler above. It also applies the server-wide limit, which Tomcat lacks. */
-    @Bean
-    @ConditionalOnProperty(name = "echo.http.server", havingValue = "tomcat")
     FilterRegistrationBean<RequestBodyLimitFilter> requestBodyLimitFilter(Limits limits,
             @Value("${server.undertow.max-http-post-size:-1B}") DataSize serverLimit) {
         var registration = new FilterRegistrationBean<>(new RequestBodyLimitFilter(serverLimit.toBytes(), limits));
@@ -105,7 +89,7 @@ public class ImportSizeLimitConfiguration {
         var registration = new FilterRegistrationBean<OncePerRequestFilter>(new ExplainFilter(limits));
         registration.setName("importSizeLimit");
         // Before Spring Security, whose filters may parse a multipart body.
-        registration.setOrder(SecurityProperties.DEFAULT_FILTER_ORDER - 1);
+        registration.setOrder(SecurityFilterProperties.DEFAULT_FILTER_ORDER - 1);
         registration.addUrlPatterns("/api/admin/*");
         return registration;
     }
@@ -137,67 +121,6 @@ public class ImportSizeLimitConfiguration {
 
     private static boolean isMultipart(String contentType) {
         return contentType != null && contentType.toLowerCase(Locale.ROOT).startsWith("multipart/");
-    }
-
-    /**
-     * Raises Undertow's entity limit for the import paths only, before the body is read, and answers
-     * a declared Content-Length above the import limit right away: a response written later by the
-     * servlet is discarded when Undertow then fails to drain the oversized body.
-     */
-    static final class RaiseEntityLimit implements HttpHandler {
-        private final HttpHandler next;
-        private final Limits limits;
-
-        RaiseEntityLimit(HttpHandler next, Limits limits) {
-            this.next = next;
-            this.limits = limits;
-        }
-
-        @Override
-        public void handleRequest(HttpServerExchange exchange) throws Exception {
-            if (Methods.POST.equals(exchange.getRequestMethod()) && exchange.isRequestChannelAvailable()) {
-                String path = exchange.getRelativePath();
-                boolean json = JSON_IMPORT_PATHS.contains(path);
-                if (json || UPLOAD_PATHS.contains(path)) {
-                    long wanted = json ? limits.json() : limits.upload();
-                    long length = exchange.getRequestContentLength();
-                    if (wanted >= 0 && length > wanted) {
-                        rejectDeclaredLength(exchange, length, wanted, body(json ? limits.json() : limits.file()));
-                        return;
-                    }
-                    long current = exchange.getMaxEntitySize();
-                    if (current > 0 && (wanted < 0 || wanted > current)) {
-                        exchange.setMaxEntitySize(wanted < 0 ? 0 : wanted);
-                    }
-                }
-            }
-            next.handleRequest(exchange);
-        }
-
-        /**
-         * Answers 413 for a declared Content-Length above the limit. Closing the connection while the
-         * client is still sending makes some TCP stacks (notably Windows) reset it, and the client then
-         * never sees the answer; so a body up to {@link #DRAIN_LIMIT_FACTOR} times the limit (at least
-         * {@link #MIN_DRAIN_BYTES}) is read and discarded first. Larger bodies, and clients waiting for
-         * 100-continue, are answered at once and the connection is closed.
-         */
-        private static void rejectDeclaredLength(HttpServerExchange exchange, long length, long limit, String body) {
-            if (length > drainable(limit) || HttpContinue.requiresContinueResponse(exchange)) {
-                exchange.setPersistent(false);
-                sendTooLarge(exchange, body);
-                return;
-            }
-            exchange.setMaxEntitySize(length);
-            exchange.getRequestReceiver().receivePartialBytes(
-                    (ex, ignored, last) -> { if (last) sendTooLarge(ex, body); },
-                    (ex, error) -> { ex.setPersistent(false); ex.endExchange(); });
-        }
-
-        private static void sendTooLarge(HttpServerExchange exchange, String body) {
-            exchange.setStatusCode(HttpServletResponse.SC_REQUEST_ENTITY_TOO_LARGE);
-            exchange.getResponseHeaders().put(Headers.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE);
-            exchange.getResponseSender().send(body);
-        }
     }
 
     /**
@@ -243,7 +166,7 @@ public class ImportSizeLimitConfiguration {
         }
     }
 
-    /** Spring's own exception, or the servlet container's (Undertow/Tomcat) size-limit exceptions. */
+    /** Spring's own exception, or Tomcat's size-limit exceptions. */
     static boolean isSizeLimitFailure(Throwable error) {
         for (Throwable current = error; current != null; current = current.getCause()) {
             if (current instanceof MaxUploadSizeExceededException

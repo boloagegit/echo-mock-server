@@ -5,6 +5,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationContext;
 import org.springframework.core.env.Environment;
+import org.springframework.http.server.observation.DefaultServerRequestObservationConvention;
 import org.springframework.http.server.observation.ServerRequestObservationConvention;
 import org.springframework.security.config.annotation.web.configuration.WebSecurityCustomizer;
 import org.springframework.security.web.SecurityFilterChain;
@@ -20,15 +21,14 @@ import java.util.Set;
 final class NativeHttpCompatibility {
     private static final Logger LOG = LoggerFactory.getLogger(NativeHttpCompatibility.class);
     private static final Set<String> FILTERS = Set.of(
-            "org.springframework.boot.web.servlet.filter.OrderedCharacterEncodingFilter",
-            "org.springframework.boot.web.servlet.filter.OrderedFormContentFilter",
-            "org.springframework.boot.web.servlet.filter.OrderedRequestContextFilter",
+            "org.springframework.boot.servlet.filter.OrderedCharacterEncodingFilter",
+            "org.springframework.boot.servlet.filter.OrderedFormContentFilter",
+            "org.springframework.boot.servlet.filter.OrderedRequestContextFilter",
             "org.springframework.web.filter.ServerHttpObservationFilter",
             "org.springframework.web.filter.DelegatingFilterProxy",
             "org.springframework.boot.web.servlet.DelegatingFilterProxyRegistrationBean$1",
             "org.springframework.web.filter.ForwardedHeaderFilter",
             "org.springframework.boot.web.servlet.support.ErrorPageFilter",
-            "io.undertow.websockets.jsr.JsrWebSocketFilter",
             // Echo's own Tomcat filters: a size check that the fast path applies too, and SSE only.
             RequestBodyLimitFilter.class.getName(),
             HttpServerConfiguration.SseEndFilter.class.getName(),
@@ -39,9 +39,9 @@ final class NativeHttpCompatibility {
             RuleChangeWait.AtRequestEnd.class.getName());
     private static final Set<String> MVC_CONFIGURERS = Set.of(
             WebMvcConfig.class.getName(),
-            "org.springframework.boot.autoconfigure.web.servlet.WebMvcAutoConfiguration$WebMvcAutoConfigurationAdapter",
+            "org.springframework.boot.webmvc.autoconfigure.WebMvcAutoConfiguration$WebMvcAutoConfigurationAdapter",
             "org.springframework.security.config.annotation.web.configuration.WebMvcSecurityConfiguration",
-            "org.springframework.boot.actuate.autoconfigure.endpoint.web.servlet.WebMvcEndpointManagementContextConfiguration$EndpointObjectMapperWebMvcConfigurer",
+            "org.springframework.boot.webmvc.autoconfigure.actuate.web.WebMvcEndpointManagementContextConfiguration$EndpointJackson2ObjectMapperWebMvcConfigurer",
             "org.springframework.data.web.config.SpringDataWebConfiguration");
     private static final Set<String> ADVICES = Set.of(
             RuleChangeWait.BeforeBody.class.getName(), "com.echo.controller.AdminExceptionHandler");
@@ -62,7 +62,9 @@ final class NativeHttpCompatibility {
                 || environment.getProperty("spring.main.allow-bean-definition-overriding", Boolean.class, false)) {
             return fallback("custom Servlet path, encoding, open-in-view or bean overriding");
         }
-        if (context.getBeanNamesForType(ServerRequestObservationConvention.class).length > 0) {
+        // MockHttpObservation writes the tags of Spring's default convention, which Spring Boot declares as a bean.
+        if (context.getBeansOfType(ServerRequestObservationConvention.class).values().stream()
+                .anyMatch(convention -> convention.getClass() != DefaultServerRequestObservationConvention.class)) {
             return fallback("custom Servlet observation convention");
         }
         if (context.getBeanNamesForType(HttpFirewall.class).length > 0

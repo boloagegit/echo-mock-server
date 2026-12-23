@@ -11,7 +11,8 @@ import io.micrometer.tracing.Tracer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.actuate.observability.AutoConfigureObservability;
+import org.springframework.boot.micrometer.metrics.test.autoconfigure.AutoConfigureMetrics;
+import org.springframework.boot.micrometer.tracing.test.autoconfigure.AutoConfigureTracing;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Bean;
@@ -34,7 +35,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 
 /** Real Brave propagation/export lifecycle, not a mock of the Observation API. */
-@AutoConfigureObservability
+@AutoConfigureMetrics
+@AutoConfigureTracing
 @Import(NativeHttpTracingIntegrationTest.Configuration.class)
 @TestPropertySource(properties = {
         "echo.http.transport=native", "echo.http.native.workers=1",

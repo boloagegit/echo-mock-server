@@ -90,7 +90,7 @@ class LogAgentDurablePersistenceTest {
         factory.addBean("logAgent", agent);
         var indicator = new com.echo.service.RequestLogHealthIndicator(configService,
                 factory.getBeanProvider(LogAgent.class));
-        assertThat(indicator.health().getStatus()).isEqualTo(org.springframework.boot.actuate.health.Status.DOWN);
+        assertThat(indicator.health().getStatus()).isEqualTo(org.springframework.boot.health.contributor.Status.DOWN);
         assertThat(spool.countBetween(0, Long.MAX_VALUE)).isEqualTo(2);
         org.mockito.Mockito.verify(batchWriter, org.mockito.Mockito.never())
                 .persist(anyString(), anyLong(), anyList(), org.mockito.ArgumentMatchers.anyInt());

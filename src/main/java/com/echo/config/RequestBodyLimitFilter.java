@@ -18,8 +18,8 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 
 /**
- * Request size limits on Tomcat, which has no limit for the whole body. Undertow enforces the same limits
- * itself, see {@link ImportSizeLimitConfiguration}.
+ * Request size limits on Tomcat, which has no limit for the whole body. The import limits come from
+ * {@link ImportSizeLimitConfiguration}.
  */
 final class RequestBodyLimitFilter extends OncePerRequestFilter {
     private final long serverLimit;
@@ -112,7 +112,7 @@ final class RequestBodyLimitFilter extends OncePerRequestFilter {
 
     /**
      * Parses the upload now. Tomcat reports an oversized file only to Spring MVC, which would answer with an
-     * empty 413; on Undertow a security filter already triggers the parsing. The result is kept by Tomcat.
+     * empty 413. The result is kept by Tomcat.
      */
     private static boolean uploadedFileTooLarge(HttpServletRequest request) {
         try {

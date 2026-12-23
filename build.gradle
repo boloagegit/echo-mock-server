@@ -1,6 +1,6 @@
 plugins {
     id 'java'
-    id 'org.springframework.boot' version '3.5.16'
+    id 'org.springframework.boot' version '4.2.1'
     id 'io.spring.dependency-management' version '1.1.7'
     id 'jacoco'
     id 'com.github.spotbugs' version '6.5.13'
@@ -39,23 +39,6 @@ springBoot {
     }
 }
 
-// Required by the current SpotBugs/BCEL toolchain and backward-compatible with
-// Spring Boot 3.5's managed Commons Lang API.
-ext['commons-lang3.version'] = '3.20.0'
-// Keep the Netty 4.1 modules aligned; 4.1.139 fixes compressed response truncation
-// and the subsequent decompression-buffer-limit regression.
-ext['netty.version'] = '4.1.139.Final'
-// Align security patches within each existing dependency family.
-ext['undertow.version'] = '2.3.25.Final'
-ext['tomcat.version'] = '10.1.63'
-ext['jackson-bom.version'] = '2.21.7'
-ext['httpclient5.version'] = '5.6.3'
-ext['httpcore5.version'] = '5.4.3'
-ext['mariadb.version'] = '3.5.11'
-ext['postgresql.version'] = '42.7.12'
-ext['log4j2.version'] = '2.25.5'
-
-
 // Artemis moved its Maven group in 2.50. Keep the client and embedded broker
 // together; 2.54+ fixes byte-at-a-time copies when reading large messages.
 dependencyManagement {
@@ -79,13 +62,6 @@ configurations {
     }
 }
 
-// Spring's spring-jcl provides the Commons Logging API bridge. Keeping the
-// original commons-logging jar alongside it causes duplicate discovery and
-// can select the wrong implementation at runtime.
-configurations.configureEach {
-    exclude group: 'commons-logging', module: 'commons-logging'
-}
-
 repositories {
     mavenCentral()
 }
@@ -96,22 +72,19 @@ dependencies {
             because 'Avoid the older deserialization allocation path in transitive Guava dependencies'
         }
     }
-    // Spring Boot Web with Undertow by default
-    implementation 'org.springframework.boot:spring-boot-starter-web'
-    implementation 'org.springframework.boot:spring-boot-starter-undertow'
-    // Opt-in alternative server (echo.http.server=tomcat); HttpServerConfiguration keeps Undertow the default.
-    implementation 'org.apache.tomcat.embed:tomcat-embed-core'
+    // Spring MVC on Tomcat. Echo stays on Jackson 2, whose JSON output its clients already rely on;
+    // leaving Jackson 3 out keeps Spring Boot from preferring it. Echo has no WebSocket endpoints.
+    implementation('org.springframework.boot:spring-boot-starter-webmvc') {
+        exclude group: 'org.springframework.boot', module: 'spring-boot-starter-jackson'
+        exclude group: 'org.apache.tomcat.embed', module: 'tomcat-embed-websocket'
+    }
+    implementation 'org.springframework.boot:spring-boot-jackson2'
     // Reactive outbound HTTP only; the application server remains Spring MVC.
     implementation 'io.projectreactor.netty:reactor-netty-http'
     // Keep Reactor's asynchronous DNS resolver accurate on both Apple Silicon and Intel Macs.
     runtimeOnly 'io.netty:netty-resolver-dns-native-macos::osx-aarch_64'
     runtimeOnly 'io.netty:netty-resolver-dns-native-macos::osx-x86_64'
     implementation 'org.apache.httpcomponents.client5:httpclient5'
-    modules {
-        module('org.springframework.boot:spring-boot-starter-tomcat') {
-            replacedBy('org.springframework.boot:spring-boot-starter-undertow', 'Use Undertow instead of Tomcat')
-        }
-    }
 
     // Data & Persistence
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
@@ -186,6 +159,14 @@ dependencies {
     // Testing
     testImplementation 'io.micrometer:micrometer-tracing-bridge-brave'
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testImplementation 'org.springframework.boot:spring-boot-webmvc-test'
+    testImplementation 'org.springframework.boot:spring-boot-data-jpa-test'
+    testImplementation 'org.springframework.boot:spring-boot-resttestclient'
+    testImplementation 'org.springframework.boot:spring-boot-restclient'
+    testImplementation 'org.springframework.boot:spring-boot-micrometer-metrics-test'
+    testImplementation 'org.springframework.boot:spring-boot-micrometer-tracing-brave'
+    testImplementation 'org.springframework.boot:spring-boot-micrometer-tracing-test'
+    testImplementation 'org.springframework.boot:spring-boot-security-test'
     testImplementation 'org.springframework.security:spring-security-test'
     testImplementation 'org.hdrhistogram:HdrHistogram:2.2.2'
     testImplementation 'com.unboundid:unboundid-ldapsdk:7.0.5'
@@ -203,11 +184,6 @@ tasks.named('test') {
     // Use half the cores: Spring context startup is CPU-intensive, and using every core causes contention. -PtestForks=1 selects a single JVM.
     maxParallelForks = providers.gradleProperty('testForks').map { it as int }
             .getOrElse(Math.max(1, Runtime.runtime.availableProcessors().intdiv(2)))
-    // -PhttpServer=tomcat runs the same tests on the alternative server.
-    def httpServer = providers.gradleProperty('httpServer')
-    if (httpServer.present) {
-        systemProperty 'echo.http.server', httpServer.get()
-    }
 }
 
 // Opt-in SQLite main-DB writer comparison; never part of unit-test gates.

@@ -5,13 +5,14 @@ import com.echo.entity.Protocol;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.test.autoconfigure.actuate.observability.AutoConfigureObservability;
+import org.springframework.boot.micrometer.metrics.test.autoconfigure.AutoConfigureMetrics;
+import org.springframework.boot.micrometer.tracing.test.autoconfigure.AutoConfigureTracing;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.boot.resttestclient.TestRestTemplate;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.boot.web.server.GracefulShutdownResult;
-import org.springframework.boot.web.servlet.context.ServletWebServerApplicationContext;
+import org.springframework.boot.web.server.servlet.context.ServletWebServerApplicationContext;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 
@@ -27,17 +28,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
+@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "echo.http.transport=native", "echo.jms.enabled=false", "server.shutdown=graceful"})
 @ActiveProfiles("test")
-@AutoConfigureObservability
+@AutoConfigureMetrics
+@AutoConfigureTracing
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class NativeHttpShutdownIntegrationTest {
     @Autowired ServletWebServerApplicationContext context;
     @Autowired TestRestTemplate rest;
     @Autowired MeterRegistry meters;
     @LocalServerPort int port;
-    @Value("${echo.http.server}") String server;
 
     @Test
     void gracefulShutdownDrainsTheNativeExchangeAndRefusesNewRequests() throws Exception {
@@ -56,13 +58,9 @@ class NativeHttpShutdownIntegrationTest {
         var drained = new CompletableFuture<GracefulShutdownResult>();
         context.getWebServer().shutDownGracefully(drained::complete);
         assertThat(drained.isDone()).isFalse();
-        if (server.equals("tomcat")) {
-            // Tomcat stops listening at once; Undertow keeps the port open and answers 503.
-            assertThatThrownBy(() -> client.send(request, HttpResponse.BodyHandlers.ofString()))
-                    .isInstanceOf(java.net.ConnectException.class);
-        } else {
-            assertThat(client.send(request, HttpResponse.BodyHandlers.ofString()).statusCode()).isEqualTo(503);
-        }
+        // Tomcat stops listening at once.
+        assertThatThrownBy(() -> client.send(request, HttpResponse.BodyHandlers.ofString()))
+                .isInstanceOf(java.net.ConnectException.class);
         var response = pending.get(5, TimeUnit.SECONDS);
         assertThat(response.statusCode()).isEqualTo(200);
         assertThat(response.body()).isEqualTo("completed before shutdown");

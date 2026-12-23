@@ -26,7 +26,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
-/** Real Undertow/loopback HTTP reads prove arrival before the entire response completes. */
+/** Real loopback HTTP reads prove arrival before the entire response completes. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "server.address=127.0.0.1", "echo.jms.enabled=false", "echo.jms.target.enabled=false",
         "echo.ldap.enabled=false", "echo.backup.enabled=false", "echo.cleanup.enabled=false"})

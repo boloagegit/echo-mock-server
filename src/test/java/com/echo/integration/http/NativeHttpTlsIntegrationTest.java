@@ -8,7 +8,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.actuate.observability.AutoConfigureObservability;
+import org.springframework.boot.micrometer.metrics.test.autoconfigure.AutoConfigureMetrics;
+import org.springframework.boot.micrometer.tracing.test.autoconfigure.AutoConfigureTracing;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.annotation.DirtiesContext;
@@ -40,7 +41,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
-@AutoConfigureObservability
+@AutoConfigureMetrics
+@AutoConfigureTracing
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class NativeHttpTlsIntegrationTest {
     private static final String TEST_PASSWORD = "echo-test-only";
@@ -49,7 +51,7 @@ class NativeHttpTlsIntegrationTest {
     @LocalServerPort int port;
     @Autowired ObjectMapper json;
     @Autowired MeterRegistry meters;
-    @Autowired org.springframework.boot.web.servlet.server.ServletWebServerFactory serverFactory;
+    @Autowired org.springframework.boot.web.server.servlet.ServletWebServerFactory serverFactory;
 
     @DynamicPropertySource
     static void tlsProperties(DynamicPropertyRegistry properties) {
@@ -113,8 +115,6 @@ class NativeHttpTlsIntegrationTest {
     void http2RetainsServletStreamHandlingOnTheSameTlsServer() throws Exception {
         assertThat(((org.springframework.boot.web.server.AbstractConfigurableWebServerFactory) serverFactory)
                 .getHttp2().isEnabled()).isTrue();
-        // Undertow's ALPN compatibility check requires the TLS 1.2 HTTP/2 cipher in
-        // ClientHello even when TLS 1.3 is ultimately negotiated.
         HttpClient client = client("TLSv1.3,TLSv1.2", HttpClient.Version.HTTP_2);
         createRule(client, "/tls-http2", "h2-correct");
         double before = nativeRequests();

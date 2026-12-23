@@ -44,7 +44,7 @@ class NativeHttpCompatibilityTest {
 
     @Test
     void mvcObservationAndFirewallExtensionsRequireServletHandling() {
-        for (Class<?> extension : new Class<?>[]{CustomMvc.class, DefaultServerRequestObservationConvention.class,
+        for (Class<?> extension : new Class<?>[]{CustomMvc.class, CustomObservation.class,
                 StrictHttpFirewall.class}) {
             try (var context = new GenericApplicationContext()) {
                 context.registerBean(extension);
@@ -52,6 +52,15 @@ class NativeHttpCompatibilityTest {
                 assertThat(new NativeHttpCompatibility(context, emptyServlet(), new MockEnvironment()).supported())
                         .as(extension.getName()).isFalse();
             }
+        }
+    }
+
+    @Test
+    void springBootsOwnObservationConventionKeepsTheFastPath() {
+        try (var context = new GenericApplicationContext()) {
+            context.registerBean(DefaultServerRequestObservationConvention.class);
+            context.refresh();
+            assertThat(new NativeHttpCompatibility(context, emptyServlet(), new MockEnvironment()).supported()).isTrue();
         }
     }
 
@@ -74,4 +83,6 @@ class NativeHttpCompatibilityTest {
     }
 
     static class CustomMvc implements WebMvcConfigurer {}
+
+    static class CustomObservation extends DefaultServerRequestObservationConvention {}
 }

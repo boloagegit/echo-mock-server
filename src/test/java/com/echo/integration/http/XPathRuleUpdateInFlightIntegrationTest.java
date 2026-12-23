@@ -112,7 +112,7 @@ class XPathRuleUpdateInFlightIntegrationTest extends BaseIntegrationTest {
 
     ResponseEntity<String> post(String type, String other) {
         var headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_XML);
+        headers.setContentType(org.springframework.http.MediaType.APPLICATION_XML);
         return restTemplate.exchange(
                 "/mock" + PATH,
                 HttpMethod.POST,

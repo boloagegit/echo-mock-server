@@ -55,7 +55,7 @@ public final class SseRuleSettings {
                 throw new IllegalArgumentException("SSE 200 response Content-Type 必須為 text/event-stream UTF-8");
             }
             headers.setContentType(new MediaType("text", "event-stream", java.nio.charset.StandardCharsets.UTF_8));
-            if (!headers.containsKey(HttpHeaders.CACHE_CONTROL)) headers.setCacheControl("no-cache");
+            if (!headers.containsHeader(HttpHeaders.CACHE_CONTROL)) headers.setCacheControl("no-cache");
         } else if (contentType != null && MediaType.TEXT_EVENT_STREAM.isCompatibleWith(contentType)) {
             throw new IllegalArgumentException("非 200 SSE response 不支援 text/event-stream Content-Type");
         }

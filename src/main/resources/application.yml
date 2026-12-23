@@ -4,13 +4,12 @@ server:
     enabled: true
     min-response-size: 1024
     mime-types: text/html,text/xml,text/plain,text/css,text/javascript,application/javascript,application/json,image/svg+xml
+  # Echo runs on Tomcat. These two names come from the Undertow server of earlier versions and stay valid,
+  # so existing settings such as SERVER_UNDERTOW_THREADS_WORKER keep working.
   undertow:
     max-http-post-size: 10485760  # 10MB, allow large request with base64 picture to enter
     threads:
-      # I/O threads stay CPU-derived unless SERVER_UNDERTOW_THREADS_IO is set.
-      # A single I/O thread helps some workloads but is not universally faster; see docs/http-io-tuning.md.
-      worker: 32        # Undertow worker threads, which can be overridden by the environment variable SERVER_UNDERTOW_THREADS_WORKER
-  # Used only with echo.http.server=tomcat. Aligned with what clients may already rely on with Undertow.
+      worker: 32        # Default for echo.http.native.workers
   tomcat:
     max-http-form-post-size: ${server.undertow.max-http-post-size}
     # A client that stops sending or reading is disconnected after this time without progress.
@@ -43,7 +42,7 @@ spring:
       # Larger files are refused with 413 before they are read. JSON rule import is not an upload and is unaffected.
       max-file-size: ${ECHO_IMPORT_MAX_FILE_SIZE:10MB}
       # Unlimited here on purpose: Echo caps the request at the file size plus multipart overhead and
-      # answers with an explanation; a request limit set here is enforced by Undertow with an empty 413.
+      # answers with an explanation; a request limit set here is enforced by the server with an empty 413.
       max-request-size: -1
   # Background scheduling (cache sync, cleanup, backup) uses Spring Boot's own scheduler thread, separate from the native HTTP timer.
   # More than one thread so that nightly backup does not block cache synchronization every 5 seconds.
@@ -55,7 +54,7 @@ spring:
 
   autoconfigure:
     exclude:
-      - org.springframework.boot.autoconfigure.ldap.LdapAutoConfiguration
+      - org.springframework.boot.ldap.autoconfigure.LdapAutoConfiguration
 
   # Database: Default SQLite (WAL), the data file is located at ./data (Docker volume mount point)
   # Select the matching profile for external databases: postgresql, mysql, mariadb, sqlserver, or oracle.
@@ -222,8 +221,8 @@ echo:
     disk-scan-period-ms: ${ECHO_JMS_DISK_SCAN_PERIOD_MS:1000}
   http:
     alias: HTTP     # HTTP protocol display name
-    # Embedded HTTP server: undertow (default) or tomcat. Restart after changing it. See docs/native-http.md.
-    server: ${ECHO_HTTP_SERVER:undertow}
+    # Tomcat is the only embedded server since Spring Boot 4; undertow is still accepted and logs a warning.
+    server: ${ECHO_HTTP_SERVER:tomcat}
     # native: HTTP/1.1 acceleration path with capacity upper limit; special requests still go through Servlet. See docs/native-http.md for details.
     # Enabled by default; set ECHO_HTTP_TRANSPORT=servlet and restart to switch back to the original entrance.
     transport: ${ECHO_HTTP_TRANSPORT:native}
