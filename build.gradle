@@ -169,7 +169,7 @@ dependencies {
     testImplementation 'org.springframework.boot:spring-boot-security-test'
     testImplementation 'org.springframework.security:spring-security-test'
     testImplementation 'org.hdrhistogram:HdrHistogram:2.2.2'
-    testImplementation 'com.unboundid:unboundid-ldapsdk:7.0.5'
+    testImplementation 'com.unboundid:unboundid-ldapsdk:7.0.7'
     testImplementation 'net.jqwik:jqwik:1.10.1'
     // Architecture boundary rules (see docs/design/engine-extensibility.md)
     testImplementation 'com.tngtech.archunit:archunit-junit5:1.4.1'
