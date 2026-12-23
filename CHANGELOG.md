@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+## [v2026.12.23] — 2026-12-23
+
 ### Added
 - Administrators can grant individual accounts the **Import / export** permission on the Account Management page, so USER accounts (built-in or LDAP) can export and import rules and responses without becoming administrators. Grants are tied to the exact user name and to the account source (local or LDAP), so a look-alike or same-named local account never inherits another account's permission. Grants apply immediately and can be revoked at any time; destructive batch operations stay ADMIN only.
 - `ECHO_DEFAULT_USER_ENABLED=false` turns off the shared test account `user` (role USER). It stays on by default so existing sign-ins keep working; startup logs a warning while it is on.
@@ -20,6 +22,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Changed
 - Echo runs on Spring Boot 4.2 and an embedded Tomcat instead of Spring Boot 3.5, whose free security fixes have ended, and Undertow, which Spring Boot 4 no longer supports. Java 17 is still enough. Rules, databases, limits, faults and SSE output stay the same, and settings such as `SERVER_UNDERTOW_MAX_HTTP_POST_SIZE` and `SERVER_UNDERTOW_THREADS_WORKER` keep working; `SERVER_UNDERTOW_THREADS_IO` no longer has an effect. A few details of unusual requests and response headers differ, for example no reason phrase in the status line. The list is in `docs/native-http.md`.
+- Update the SQLite driver to 3.55.0.0, the Oracle driver to 23.26.4.0.0 and Swagger Parser to 2.1.49, which fixes several cases of OpenAPI references to other files. Existing SQLite databases open as before and can still be opened by v2026.11.11.1.
 - Requests are matched against `/x/*` rules in about half the time; with 2,000 such rules on one host, finding the candidates took 46–57 µs and now takes 26–29 µs.
 - Mock responses reuse their encoded bytes, and the response cache uses at most 20% of the heap (never less than 16 MiB, and a smaller configured limit still applies).
 - Deleting many rules or responses, and resetting scenarios, runs as a few batched statements instead of one per item.
