@@ -3,6 +3,7 @@
 本文件保留較早版本的效能量測、與 WireMock 的比較、版本演進，以及當時的重跑方法。最新 2026-10-29／Java 17／512、1024 MiB 結果見 [README](../README_zh-TW.md#效能)。
 數字只代表文中的機器與情境，不是通用的產品保證；比較時務必在同一台機器、同一組設定下重跑。
 較早的量測保留在[歷史結果](#歷史結果)，並註明當時的版本與環境。
+除非內文另外註明，本頁與 README 的 Echo 數字都是在 Undertow 上量的；換到 Tomcat 後的差異見 [PR 159](https://github.com/boloagegit/echo-mock-server/pull/159)。
 
 目前可用：[原生 HTTP/1.1 加速路徑](native-http.md)，一般發行檔預設啟用，包含 TLS、觀測、容量與相容性保護；可設定 `ECHO_HTTP_TRANSPORT=servlet` 後重啟切回原入口。[HTTP／JMS 與啟動補強量測](performance-hardening-2026-10-16.md)包含 JMS 資源重用、啟動縮短 15% 的比較，以及前階段 HTTP 實驗數據。
 
