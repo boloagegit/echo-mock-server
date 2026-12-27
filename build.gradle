@@ -150,7 +150,7 @@ dependencies {
     annotationProcessor 'org.projectlombok:lombok'
 
     // Preserve Hibernate/Byte Buddy annotation resolution after Guava removes this transitive dependency.
-    implementation 'org.checkerframework:checker-qual:3.37.0'
+    implementation 'org.checkerframework:checker-qual:4.5.0'
 
     // Error Prone (compile-time only, does NOT affect runtime)
     // 2.42.0 is the newest Error Prone release that can run on the Java 17 toolchain.
