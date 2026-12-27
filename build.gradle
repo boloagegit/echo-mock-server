@@ -43,7 +43,7 @@ springBoot {
 // together; 2.54+ fixes byte-at-a-time copies when reading large messages.
 dependencyManagement {
     imports {
-        mavenBom 'org.apache.artemis:artemis-bom:2.57.0'
+        mavenBom 'org.apache.artemis:artemis-bom:2.58.0'
     }
 }
 
