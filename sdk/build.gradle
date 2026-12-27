@@ -18,7 +18,7 @@ java {
 // Compile once against the oldest tested generation. The consuming AP owns its
 // Boot/Cloud/Feign/transport versions; none of them are bundled into this JAR.
 dependencies {
-    compileOnly platform('org.springframework.boot:spring-boot-dependencies:3.0.13')
+    compileOnly platform('org.springframework.boot:spring-boot-dependencies:4.2.1')
     compileOnly platform('org.springframework.cloud:spring-cloud-dependencies:2022.0.5')
     compileOnly 'org.springframework.boot:spring-boot-autoconfigure'
     compileOnly 'org.springframework.cloud:spring-cloud-openfeign-core'
