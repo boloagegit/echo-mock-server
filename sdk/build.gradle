@@ -24,7 +24,7 @@ dependencies {
     compileOnly 'org.springframework.cloud:spring-cloud-openfeign-core'
     compileOnly 'org.springframework.cloud:spring-cloud-commons'
     compileOnly 'io.github.openfeign:feign-core'
-    annotationProcessor 'org.springframework.boot:spring-boot-configuration-processor:3.0.13'
+    annotationProcessor 'org.springframework.boot:spring-boot-configuration-processor:4.2.1'
 }
 
 tasks.withType(JavaCompile).configureEach {
